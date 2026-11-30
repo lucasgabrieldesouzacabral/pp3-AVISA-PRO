@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import discenteAuthRoutes from './services/discenteAuth';
 import {
@@ -27,7 +27,12 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const [users, setUsers] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [alertDialog, setAlertDialog] = useState(null);
   const seenNotificationIds = useRef(new Set());
+
+  const showAlert = (title, message) => {
+    setAlertDialog({ title, message });
+  };
 
   useEffect(() => {
     const onLoad = async () => {
@@ -169,20 +174,12 @@ export default function App() {
             }
           }
           setRoute('inicio');
-          if (Platform.OS === 'web') {
-            window.alert(`Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`);
-          } else {
-            Alert.alert(
-              'Login realizado',
-              `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`
-            );
-          }
+          showAlert(
+            'Login realizado',
+            `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`
+          );
         } catch (error) {
-          if (Platform.OS === 'web') {
-            window.alert(`Erro ao entrar\n\n${error.message}`);
-          } else {
-            Alert.alert('Erro ao entrar', error.message);
-          }
+          showAlert('Erro ao entrar', error.message);
         }
         return;
       }
@@ -218,11 +215,7 @@ export default function App() {
             : getPushNotificationUnavailableReason()
               ? ''
               : '\n\nVocê poderá ativar notificações push em uma development build instalada em um dispositivo compatível.';
-        if (Platform.OS === 'web') {
-          window.alert(`${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
-        } else {
-          Alert.alert('Cadastro realizado', `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
-        }
+        showAlert('Cadastro realizado', `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
         return;
       }
 
@@ -243,11 +236,7 @@ export default function App() {
         const publishMessage = createdEvent.status === 'Confirmado'
             ? 'O evento foi salvo e confirmado automaticamente.'
             : 'O evento foi salvo e está aguardando confirmação.';
-        if (Platform.OS === 'web') {
-          window.alert(publishMessage);
-        } else {
-          Alert.alert('Evento publicado', publishMessage);
-        }
+        showAlert('Evento publicado', publishMessage);
         return;
       }
 
@@ -264,7 +253,7 @@ export default function App() {
         setEvents(refreshedEvents);
         setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
         setSelectedEvent(refreshedEvent || updatedEvent);
-        Alert.alert(
+        showAlert(
           data.action === 'cancel' ? 'Evento cancelado' : 'Evento remarcado',
           data.action === 'cancel'
             ? 'O evento foi cancelado e uma notificação foi criada.'
@@ -290,7 +279,61 @@ export default function App() {
           ja_inscrito: true,
         });
         setRoute('visualizar-evento');
-        Alert.alert('Inscrição confirmada', 'Sua inscrição foi registrada com sucesso.');
+        showAlert('Inscrição confirmada', 'Sua inscrição foi registrada com sucesso.');
+        return;
+      }
+
+      if (data.type === 'joinEventWaitlist') {
+        if (!user?.id_usuario) throw new Error('Entre na sua conta para entrar na lista de espera.');
+        const updatedEvent = await discenteAuthRoutes.joinEventWaitlist({
+          ...data,
+          id_usuario: user.id_usuario,
+        });
+        setEvents(await discenteAuthRoutes.getEvents());
+        setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
+        setSelectedEvent(updatedEvent);
+        setRoute('visualizar-evento');
+        const entry = updatedEvent.lista_espera.find(
+          (item) => Number(item.id_usuario) === Number(user.id_usuario)
+        );
+        if (!entry) throw new Error('Não foi possível confirmar sua posição na lista de espera.');
+        showAlert(
+          'Você entrou na lista de espera',
+          `Sua posição é ${entry.posicao}. Você será inscrito automaticamente se uma vaga for liberada.`
+        );
+        return;
+      }
+
+      if (data.type === 'leaveEventWaitlist') {
+        if (!user?.id_usuario) throw new Error('Entre na sua conta para alterar sua lista de espera.');
+        const updatedEvent = await discenteAuthRoutes.leaveEventWaitlist({
+          ...data,
+          id_usuario: user.id_usuario,
+        });
+        setEvents(await discenteAuthRoutes.getEvents());
+        setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
+        setSelectedEvent(updatedEvent);
+        setRoute('visualizar-evento');
+        showAlert('Lista de espera atualizada', 'Você saiu da lista de espera deste evento.');
+        return;
+      }
+
+      if (data.type === 'cancelEventRegistration') {
+        if (!user?.id_usuario) throw new Error('Entre na sua conta para cancelar sua inscrição.');
+        const updatedEvent = await discenteAuthRoutes.cancelEventRegistration({
+          ...data,
+          id_usuario: user.id_usuario,
+        });
+        setEvents(await discenteAuthRoutes.getEvents());
+        setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
+        setSelectedEvent(updatedEvent);
+        setRoute('visualizar-evento');
+        showAlert(
+          'Inscrição cancelada',
+          updatedEvent.status === 'Confirmado'
+            ? 'Sua inscrição foi cancelada. Se havia alguém na lista de espera, a próxima pessoa foi inscrita automaticamente.'
+            : 'Sua inscrição foi cancelada.'
+        );
         return;
       }
 
@@ -302,7 +345,7 @@ export default function App() {
         setEvents(refreshedEvents);
         setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
         setSelectedEvent(refreshedEvent || updatedEvent);
-        Alert.alert('Evento confirmado', 'O organizador foi notificado sobre a confirmação.');
+        showAlert('Evento confirmado', 'O organizador foi notificado sobre a confirmação.');
         return;
       }
 
@@ -318,7 +361,7 @@ export default function App() {
         setEvents(refreshedEvents);
         setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
         setSelectedEvent(refreshedEvent || updatedEvent);
-        Alert.alert('Evento recusado', 'O organizador foi notificado e a justificativa foi registrada.');
+        showAlert('Evento recusado', 'O organizador foi notificado e a justificativa foi registrada.');
         return;
       }
 
@@ -346,20 +389,51 @@ export default function App() {
         const updatedUser = await discenteAuthRoutes.updateUserProfile(user.id_usuario, data);
         setUser(updatedUser);
         setRoute('perfil');
-        Alert.alert('Perfil atualizado', 'Suas informações foram salvas com sucesso.');
+        showAlert('Perfil atualizado', 'Suas informações foram salvas com sucesso.');
       }
     } catch (error) {
-      if (Platform.OS === 'web') {
-        window.alert(`Não foi possível concluir\n\n${error.message}`);
-      } else {
-        Alert.alert('Não foi possível concluir', error.message);
-      }
+      showAlert('Não foi possível concluir', error.message);
     }
   };
 
   return (
     <View style={styles.container}>
       <HtmlRoute route={route} user={user} users={users} events={events} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
+      <Modal
+        visible={!!alertDialog}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAlertDialog(null)}
+      >
+        <Pressable
+          style={styles.alertBackdrop}
+          onPress={() => setAlertDialog(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Fechar aviso"
+        >
+          <Pressable
+            style={styles.alertCard}
+            onPress={(event) => event.stopPropagation?.()}
+          >
+            <View style={styles.alertIcon}>
+              <Text style={styles.alertIconText}>!</Text>
+            </View>
+            <Text style={styles.alertTitle}>{alertDialog?.title}</Text>
+            <Text style={styles.alertMessage}>{alertDialog?.message}</Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.alertButton,
+                pressed && styles.alertButtonPressed,
+              ]}
+              onPress={() => setAlertDialog(null)}
+              accessibilityRole="button"
+              accessibilityLabel="OK"
+            >
+              <Text style={styles.alertButtonText}>OK</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -367,5 +441,72 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  alertBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+  },
+  alertCard: {
+    width: '100%',
+    maxWidth: 420,
+    alignItems: 'center',
+    borderRadius: 18,
+    backgroundColor: '#fffdf8',
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 20,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  alertIcon: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
+    backgroundColor: '#f59e0b',
+    marginBottom: 16,
+  },
+  alertIconText: {
+    color: '#ffffff',
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: '800',
+  },
+  alertTitle: {
+    color: '#182033',
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  alertMessage: {
+    color: '#64748b',
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  alertButton: {
+    width: '100%',
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: '#f59e0b',
+  },
+  alertButtonPressed: {
+    opacity: 0.82,
+  },
+  alertButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
   },
 });
