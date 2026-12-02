@@ -30,8 +30,8 @@ export default function App() {
   const [alertDialog, setAlertDialog] = useState(null);
   const seenNotificationIds = useRef(new Set());
 
-  const showAlert = (title, message) => {
-    setAlertDialog({ title, message });
+  const showAlert = (title, message, type = 'success') => {
+    setAlertDialog({ title, message, type });
   };
 
   useEffect(() => {
@@ -176,10 +176,11 @@ export default function App() {
           setRoute('inicio');
           showAlert(
             'Login realizado',
-            `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`
+            `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`,
+            pushWarning ? 'warning' : 'success'
           );
         } catch (error) {
-          showAlert('Erro ao entrar', error.message);
+          showAlert('Erro ao entrar', error.message, 'error');
         }
         return;
       }
@@ -215,7 +216,11 @@ export default function App() {
             : getPushNotificationUnavailableReason()
               ? ''
               : '\n\nVocê poderá ativar notificações push em uma development build instalada em um dispositivo compatível.';
-        showAlert('Cadastro realizado', `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
+        showAlert(
+          'Cadastro realizado',
+          `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`,
+          pushError || (!pushToken && !getPushNotificationUnavailableReason()) ? 'warning' : 'success'
+        );
         return;
       }
 
@@ -236,7 +241,7 @@ export default function App() {
         const publishMessage = createdEvent.status === 'Confirmado'
             ? 'O evento foi salvo e confirmado automaticamente.'
             : 'O evento foi salvo e está aguardando confirmação.';
-        showAlert('Evento publicado', publishMessage);
+        showAlert('Evento publicado', publishMessage, createdEvent.status === 'Confirmado' ? 'success' : 'warning');
         return;
       }
 
@@ -392,7 +397,7 @@ export default function App() {
         showAlert('Perfil atualizado', 'Suas informações foram salvas com sucesso.');
       }
     } catch (error) {
-      showAlert('Não foi possível concluir', error.message);
+      showAlert('Não foi possível concluir', error.message, 'error');
     }
   };
 
@@ -415,14 +420,30 @@ export default function App() {
             style={styles.alertCard}
             onPress={(event) => event.stopPropagation?.()}
           >
-            <View style={styles.alertIcon}>
-              <Text style={styles.alertIconText}>!</Text>
+            <View
+              style={[
+                styles.alertIcon,
+                alertDialog?.type === 'error'
+                  ? styles.alertIconError
+                  : alertDialog?.type === 'warning'
+                    ? styles.alertIconWarning
+                    : styles.alertIconSuccess,
+              ]}
+            >
+              <Text style={styles.alertIconText}>
+                {alertDialog?.type === 'error' ? '×' : alertDialog?.type === 'warning' ? '!' : '✓'}
+              </Text>
             </View>
             <Text style={styles.alertTitle}>{alertDialog?.title}</Text>
             <Text style={styles.alertMessage}>{alertDialog?.message}</Text>
             <Pressable
               style={({ pressed }) => [
                 styles.alertButton,
+                alertDialog?.type === 'error'
+                  ? styles.alertButtonError
+                  : alertDialog?.type === 'warning'
+                    ? styles.alertButtonWarning
+                    : styles.alertButtonSuccess,
                 pressed && styles.alertButtonPressed,
               ]}
               onPress={() => setAlertDialog(null)}
@@ -454,7 +475,7 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     alignItems: 'center',
     borderRadius: 18,
-    backgroundColor: '#fffdf8',
+    backgroundColor: '#ffffff',
     paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 20,
@@ -470,8 +491,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: '#f59e0b',
     marginBottom: 16,
+  },
+  alertIconSuccess: {
+    backgroundColor: '#16a34a',
+  },
+  alertIconError: {
+    backgroundColor: '#dc2626',
+  },
+  alertIconWarning: {
+    backgroundColor: '#f59e0b',
   },
   alertIconText: {
     color: '#ffffff',
@@ -499,6 +528,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
+  },
+  alertButtonSuccess: {
+    backgroundColor: '#16a34a',
+  },
+  alertButtonError: {
+    backgroundColor: '#dc2626',
+  },
+  alertButtonWarning: {
     backgroundColor: '#f59e0b',
   },
   alertButtonPressed: {
