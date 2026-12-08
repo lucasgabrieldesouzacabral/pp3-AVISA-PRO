@@ -29,6 +29,10 @@ export default function App() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const seenNotificationIds = useRef(new Set());
 
+  const showAlert = (title, message, type = 'success') => {
+    setAlertDialog({ title, message, type });
+  };
+
   useEffect(() => {
     const onLoad = async () => {
       await discenteAuthRoutes.init();
@@ -169,20 +173,14 @@ export default function App() {
             }
           }
           setRoute('inicio');
-          if (Platform.OS === 'web') {
-            window.alert(`Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`);
-          } else {
-            Alert.alert(
-              'Login realizado',
-              `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`
-            );
-          }
+          showAlert(
+            'Login realizado',
+            `Bem-vindo(a), ${usuario.nome_completo}.${pushWarning ? `\n\n${pushWarning}` : ''}`,
+            pushWarning ? 'warning' : 'success'
+          );
         } catch (error) {
-          if (Platform.OS === 'web') {
-            window.alert(`Erro ao entrar\n\n${error.message}`);
-          } else {
-            Alert.alert('Erro ao entrar', error.message);
-          }
+          showAlert('Erro ao entrar', error.message, 'error');
+
         }
         return;
       }
@@ -218,11 +216,12 @@ export default function App() {
             : getPushNotificationUnavailableReason()
               ? ''
               : '\n\nVocê poderá ativar notificações push em uma development build instalada em um dispositivo compatível.';
-        if (Platform.OS === 'web') {
-          window.alert(`${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
-        } else {
-          Alert.alert('Cadastro realizado', `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`);
-        }
+        showAlert(
+          'Cadastro realizado',
+          `${usuario.tipo_usuario} cadastrado: ${usuario.nome_completo}${pushStatus}`,
+          pushError || (!pushToken && !getPushNotificationUnavailableReason()) ? 'warning' : 'success'
+        );
+
         return;
       }
 
@@ -243,11 +242,8 @@ export default function App() {
         const publishMessage = createdEvent.status === 'Confirmado'
             ? 'O evento foi salvo e confirmado automaticamente.'
             : 'O evento foi salvo e está aguardando confirmação.';
-        if (Platform.OS === 'web') {
-          window.alert(publishMessage);
-        } else {
-          Alert.alert('Evento publicado', publishMessage);
-        }
+        showAlert('Evento publicado', publishMessage, createdEvent.status === 'Confirmado' ? 'success' : 'warning');
+
         return;
       }
 
@@ -349,17 +345,66 @@ export default function App() {
         Alert.alert('Perfil atualizado', 'Suas informações foram salvas com sucesso.');
       }
     } catch (error) {
-      if (Platform.OS === 'web') {
-        window.alert(`Não foi possível concluir\n\n${error.message}`);
-      } else {
-        Alert.alert('Não foi possível concluir', error.message);
-      }
+      showAlert('Não foi possível concluir', error.message, 'error');
+
     }
   };
 
   return (
     <View style={styles.container}>
       <HtmlRoute route={route} user={user} users={users} events={events} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
+      <Modal
+        visible={!!alertDialog}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAlertDialog(null)}
+      >
+        <Pressable
+          style={styles.alertBackdrop}
+          onPress={() => setAlertDialog(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Fechar aviso"
+        >
+          <Pressable
+            style={styles.alertCard}
+            onPress={(event) => event.stopPropagation?.()}
+          >
+            <View
+              style={[
+                styles.alertIcon,
+                alertDialog?.type === 'error'
+                  ? styles.alertIconError
+                  : alertDialog?.type === 'warning'
+                    ? styles.alertIconWarning
+                    : styles.alertIconSuccess,
+              ]}
+            >
+              <Text style={styles.alertIconText}>
+                {alertDialog?.type === 'error' ? '×' : alertDialog?.type === 'warning' ? '!' : '✓'}
+              </Text>
+            </View>
+            <Text style={styles.alertTitle}>{alertDialog?.title}</Text>
+            <Text style={styles.alertMessage}>{alertDialog?.message}</Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.alertButton,
+                alertDialog?.type === 'error'
+                  ? styles.alertButtonError
+                  : alertDialog?.type === 'warning'
+                    ? styles.alertButtonWarning
+                    : styles.alertButtonSuccess,
+                pressed && styles.alertButtonPressed,
+              ]}
+              onPress={() => setAlertDialog(null)}
+              accessibilityRole="button"
+              accessibilityLabel="OK"
+            >
+              <Text style={styles.alertButtonText}>OK</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
     </View>
   );
 }
@@ -368,4 +413,88 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  alertBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+  },
+  alertCard: {
+    width: '100%',
+    maxWidth: 420,
+    alignItems: 'center',
+    borderRadius: 18,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 20,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  alertIcon: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
+    marginBottom: 16,
+  },
+  alertIconSuccess: {
+    backgroundColor: '#16a34a',
+  },
+  alertIconError: {
+    backgroundColor: '#dc2626',
+  },
+  alertIconWarning: {
+    backgroundColor: '#f59e0b',
+  },
+  alertIconText: {
+    color: '#ffffff',
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: '800',
+  },
+  alertTitle: {
+    color: '#182033',
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  alertMessage: {
+    color: '#64748b',
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  alertButton: {
+    width: '100%',
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  alertButtonSuccess: {
+    backgroundColor: '#16a34a',
+  },
+  alertButtonError: {
+    backgroundColor: '#dc2626',
+  },
+  alertButtonWarning: {
+    backgroundColor: '#f59e0b',
+  },
+  alertButtonPressed: {
+    opacity: 0.82,
+  },
+  alertButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+
 });
