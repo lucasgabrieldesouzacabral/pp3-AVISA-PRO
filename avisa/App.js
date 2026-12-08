@@ -23,6 +23,7 @@ function notificationsAreEqual(current, next) {
 export default function App() {
   const [route, setRoute] = useState('login');
   const [user, setUser] = useState(null);
+  const [academicInterests, setAcademicInterests] = useState([]);
   const [events, setEvents] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [users, setUsers] = useState([]);
@@ -135,7 +136,10 @@ export default function App() {
           'editar-perfil.html': 'editar-perfil',
         };
         const nextRoute = routes[data.route] || 'login';
-        if (nextRoute === 'login') setUser(null);
+        if (nextRoute === 'login') {
+          setUser(null);
+          setAcademicInterests([]);
+        }
         if (nextRoute === 'notificacoes' && user?.id_usuario) {
           setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
         }
@@ -163,6 +167,7 @@ export default function App() {
         try {
           const usuario = await discenteAuthRoutes.loginUser(data.email, data.password);
           setUser(usuario);
+          setAcademicInterests(usuario.interesses || []);
           setNotifications(await discenteAuthRoutes.getNotifications(usuario.id_usuario));
           let pushWarning = '';
           if (!getPushNotificationUnavailableReason()) {
@@ -393,13 +398,16 @@ export default function App() {
 
       if (data.type === 'updateInterests') {
         if (!user?.id_usuario) throw new Error('Usuário não autenticado.');
-        await discenteAuthRoutes.updateUserInterests(user.id_usuario, data.interests);
+        setAcademicInterests(
+          await discenteAuthRoutes.updateUserInterests(user.id_usuario, data.interests)
+        );
       }
 
       if (data.type === 'updateProfile') {
         if (!user?.id_usuario) throw new Error('Usuário não autenticado.');
         const updatedUser = await discenteAuthRoutes.updateUserProfile(user.id_usuario, data);
         setUser(updatedUser);
+        setAcademicInterests(updatedUser.interesses || academicInterests);
         setRoute('perfil');
         showAlert('Perfil atualizado', 'Suas informações foram salvas com sucesso.');
       }
@@ -410,7 +418,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <HtmlRoute route={route} user={user} users={users} events={events} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
+      <HtmlRoute route={route} user={user} interests={academicInterests} users={users} events={events} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
       <Modal
         visible={!!alertDialog}
         transparent

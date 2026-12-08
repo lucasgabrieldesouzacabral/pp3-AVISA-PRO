@@ -1186,6 +1186,34 @@ button {
   gap: 18px;
 }
 
+.interest-recommendation-note {
+  margin: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(215, 235, 122, 0.2);
+  color: var(--forest-deep);
+  line-height: 1.5;
+}
+
+.interest-recommendation-note a {
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.event-interest-match {
+  display: inline-flex;
+  max-width: 100%;
+  margin-top: 9px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(215, 235, 122, 0.34);
+  color: var(--forest-deep);
+  font-size: 0.76rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .event-filters {
   display: flex;
   width: fit-content;

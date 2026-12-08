@@ -39,7 +39,49 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function renderEvents(events) {
+function normalizeInterestSearch(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function getEventInterestMatches(event, interests) {
+  const eventText = normalizeInterestSearch(
+    `${event.titulo || ''} ${event.descricao || ''} ${event.local || ''}`
+  );
+
+  return (interests || []).filter((interest) => {
+    const normalizedInterest = normalizeInterestSearch(interest);
+    if (!normalizedInterest) return false;
+    if (eventText.includes(normalizedInterest)) return true;
+
+    const keywords = normalizedInterest.split(/\s+/).filter((keyword) => keyword.length > 2);
+    return keywords.length > 1 && keywords.every((keyword) => eventText.includes(keyword));
+  });
+}
+
+function renderInterestRecommendation(events, interests, matchesByEventId) {
+  if (!interests.length) {
+    return '<p class="interest-recommendation-note">Escolha seus interesses acadêmicos no <a href="perfil.html">perfil</a> para destacar eventos relacionados.</p>';
+  }
+
+  const matchedEvents = events.filter(
+    (event) => (matchesByEventId.get(Number(event.id_evento)) || []).length
+  );
+  if (!matchedEvents.length) {
+    return `<p class="interest-recommendation-note">Ainda não encontramos eventos relacionados a ${interests.map(escapeHtml).join(', ')}. Novos eventos compatíveis serão destacados aqui.</p>`;
+  }
+
+  const matchingInterests = [...new Set(matchedEvents.flatMap(
+    (event) => matchesByEventId.get(Number(event.id_evento)) || []
+  ))];
+  return `<p class="interest-recommendation-note"><strong>Para você:</strong> ${matchedEvents.length} ${matchedEvents.length === 1 ? 'evento relacionado' : 'eventos relacionados'} a ${matchingInterests.map(escapeHtml).join(', ')}. Eles aparecem primeiro em cada categoria e estão identificados.</p>`;
+}
+
+function renderEvents(events, interests = []) {
+  const eventList = events || [];
   const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const statusOrder = [
     { key: 'Todos', label: 'Todos' },
@@ -49,14 +91,25 @@ function renderEvents(events) {
     { key: 'Cancelado', label: 'Cancelados' },
   ];
 
-  const groupedEvents = events.reduce((groups, event) => {
+  const matchesByEventId = new Map(eventList.map((event) => [
+    Number(event.id_evento),
+    getEventInterestMatches(event, interests),
+  ]));
+  const groupedEvents = eventList.reduce((groups, event) => {
     const groupKey = event.id_rejeitador ? 'Cancelado' : event.status;
     if (groups[groupKey]) groups[groupKey].push(event);
     return groups;
   }, { Confirmado: [], Pendente: [], Adiado: [], Cancelado: [] });
+  Object.values(groupedEvents).forEach((group) => {
+    group.sort((first, second) => {
+      const matchDifference = (matchesByEventId.get(Number(second.id_evento)) || []).length
+        - (matchesByEventId.get(Number(first.id_evento)) || []).length;
+      return matchDifference || `${first.data_evento} ${first.horario}`.localeCompare(`${second.data_evento} ${second.horario}`);
+    });
+  });
 
   const filters = statusOrder.map(({ key, label }, index) => {
-    const count = key === 'Todos' ? events.length : groupedEvents[key].length;
+    const count = key === 'Todos' ? eventList.length : groupedEvents[key].length;
     return `<button class="event-filter${index === 0 ? ' active' : ''}" id="event-filter-${key.toLowerCase()}" type="button" role="tab" aria-selected="${index === 0}" aria-controls="event-filter-panel" tabindex="${index === 0 ? '0' : '-1'}" data-event-filter="${key}">
       <span>${label}</span><span class="event-filter-count">${count}</span>
     </button>`;
@@ -68,6 +121,7 @@ function renderEvents(events) {
     const [year, month, day] = event.data_evento.split('-');
     const monthName = months[Number(month) - 1] || month;
     const searchableText = event.titulo;
+    const eventInterestMatches = matchesByEventId.get(Number(event.id_evento)) || [];
     const statusLabel = event.id_rejeitador ? 'Recusado' : event.status;
     const statusClass = statusLabel === 'Pendente'
       ? 'badge pending'
@@ -86,12 +140,16 @@ function renderEvents(events) {
           <span>${escapeHtml(event.local)}</span>
           <span>${escapeHtml(event.vagas_disponiveis)} vagas</span>
         </div>
+        ${eventInterestMatches.length
+          ? `<span class="event-interest-match">Relacionado a: ${eventInterestMatches.map(escapeHtml).join(', ')}</span>`
+          : ''}
       </div>
     </article>`;
     }).join('')}</div>
   </section>`).join('');
 
   return `<div class="event-browser">
+    ${renderInterestRecommendation(eventList, interests, matchesByEventId)}
     <div class="event-filters" role="tablist" aria-label="Filtrar eventos por status">${filters}</div>
     <div class="event-panel" id="event-filter-panel" role="tabpanel" aria-labelledby="event-filter-todos" tabindex="0">
       ${groups}
@@ -391,10 +449,10 @@ function renderEventModeration(event, user) {
   </section>`;
 }
 
-function addBridge(html, css, route, user, users, events, notifications, selectedEvent) {
+function addBridge(html, css, route, user, users, events, notifications, selectedEvent, interests) {
   const profileData = JSON.stringify({
     id_usuario: user?.id_usuario || null,
-    interesses: user?.interesses || [],
+    interesses: interests || user?.interesses || [],
   });
   const bridge = `
     <script>
@@ -685,7 +743,7 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
   const pageWithEvents = route === 'inicio'
     ? pageWithCalendar.replace(
       /<section class="event-list">[\s\S]*?<\/section>/,
-      `<section class="event-list">${renderEvents(events)}</section>`
+      `<section class="event-list">${renderEvents(events, interests || user?.interesses || [])}</section>`
     )
     : pageWithCalendar;
   const pageWithHistory = route === 'perfil'
@@ -702,13 +760,14 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
   );
 }
 
-export default function HtmlRoute({ route, user, users, events, notifications, selectedEvent, onMessage }) {
+export default function HtmlRoute({ route, user, interests, users, events, notifications, selectedEvent, onMessage }) {
   const [html, setHtml] = useState('');
   const [loadError, setLoadError] = useState('');
   const routeUsers = route === 'criar-evento' ? users : null;
   const routeEvents = ['inicio', 'calendario', 'perfil'].includes(route) ? events : null;
   const routeNotifications = route === 'notificacoes' ? notifications : null;
   const routeSelectedEvent = route === 'visualizar-evento' ? selectedEvent : null;
+  const routeInterests = route === 'inicio' ? interests : null;
 
   useEffect(() => {
     let active = true;
@@ -735,7 +794,8 @@ export default function HtmlRoute({ route, user, users, events, notifications, s
             routeUsers || [],
             routeEvents || [],
             routeNotifications || [],
-            routeSelectedEvent
+            routeSelectedEvent,
+            interests
           ));
         }
       } catch (error) {
@@ -747,7 +807,7 @@ export default function HtmlRoute({ route, user, users, events, notifications, s
     return () => {
       active = false;
     };
-  }, [route, user, routeUsers, routeEvents, routeNotifications, routeSelectedEvent]);
+  }, [route, user, routeUsers, routeEvents, routeNotifications, routeSelectedEvent, routeInterests]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
