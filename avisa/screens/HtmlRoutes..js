@@ -190,12 +190,12 @@ function renderEventSubscription(event, user) {
   const isCreator = Number(event?.id_organizador_principal) === Number(user?.id_usuario);
   const remainingSpots = Number(event?.vagas_disponiveis || 0);
   const remainingCollaborators = Number(event?.colaboradores_disponiveis || 0);
-  const subscribers = event?.inscricoes || [];
-  const waitlist = event?.lista_espera || [];
-  const userSubscription = subscribers.find((subscription) => Number(subscription.id_usuario) === Number(user?.id_usuario));
-  const userWaitlistEntry = waitlist.find((entry) => Number(entry.id_usuario) === Number(user?.id_usuario));
+  const alreadySubscribed = !!user?.id_usuario && (event?.inscricoes || []).some((subscription) => Number(subscription.id_usuario) === Number(user.id_usuario));
+  const canSubscribe = event?.status === 'Confirmado' && !isCreator && !!user?.id_usuario && !alreadySubscribed
+    && (remainingSpots > 0 || remainingCollaborators > 0);
 
   if (isCreator) {
+    const subscribers = event?.inscricoes || [];
     return `
       <section class="event-subscription">
         <div>
@@ -211,22 +211,6 @@ function renderEventSubscription(event, user) {
                   <small>${escapeHtml(subscription.tipo_inscricao || 'Participante')}</small>
                 </div>
                 <span>${escapeHtml(subscription.tipo_usuario || 'Usuário')}</span>
-              </li>
-            `).join('')}</ul>`}
-        <div class="event-waitlist-heading">
-          <span class="page-kicker">Lista de espera</span>
-          <h2>Pessoas aguardando vaga</h2>
-        </div>
-        ${!waitlist.length
-          ? '<p class="event-subscription-empty">A lista de espera está vazia.</p>'
-          : `<ul class="subscriber-list waitlist-list">${waitlist.map((entry) => `
-              <li class="waitlist-item">
-                <span class="waitlist-position" aria-label="Posição ${escapeHtml(entry.posicao)}">${escapeHtml(entry.posicao)}</span>
-                <div class="waitlist-person">
-                  <strong>${escapeHtml(entry.nome_completo || 'Usuário')}</strong>
-                  <small>${escapeHtml(entry.tipo_usuario || 'Usuário')}</small>
-                </div>
-                <span class="waitlist-type">${escapeHtml(entry.tipo_inscricao || 'Participante')}</span>
               </li>
             `).join('')}</ul>`}
       </section>
@@ -245,41 +229,6 @@ function renderEventSubscription(event, user) {
     `;
   }
 
-  if (userWaitlistEntry) {
-    return `
-      <section class="event-subscription event-subscription-waitlist subscribed">
-        <div>
-          <span class="page-kicker">Lista de espera</span>
-          <h2>Você está aguardando uma vaga</h2>
-        </div>
-        <div class="waitlist-status">
-          <span class="waitlist-position" aria-label="Sua posição é ${escapeHtml(userWaitlistEntry.posicao)}">${escapeHtml(userWaitlistEntry.posicao)}</span>
-          <p>Você está na posição <strong>${escapeHtml(userWaitlistEntry.posicao)}</strong> para ${escapeHtml(userWaitlistEntry.tipo_inscricao.toLowerCase())}. Sua inscrição será confirmada automaticamente se uma vaga for liberada.</p>
-        </div>
-        <form data-form-type="leaveEventWaitlist">
-          <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
-          <button class="btn btn-secondary" type="submit">Sair da lista de espera</button>
-        </form>
-      </section>
-    `;
-  }
-
-  if (userSubscription) {
-    return `
-      <section class="event-subscription subscribed">
-        <div>
-          <span class="page-kicker">Inscrição</span>
-          <h2>Você já está inscrito</h2>
-        </div>
-        <p>Sua inscrição como ${escapeHtml(userSubscription.tipo_inscricao.toLowerCase())} está confirmada.</p>
-        <form data-form-type="cancelEventRegistration">
-          <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
-          <button class="btn btn-secondary" type="submit">Cancelar minha inscrição</button>
-        </form>
-      </section>
-    `;
-  }
-
   if (event?.status !== 'Confirmado') {
     return `
       <section class="event-subscription">
@@ -292,40 +241,49 @@ function renderEventSubscription(event, user) {
     `;
   }
 
-  const hasCollaboratorOption = Number(event?.suporte_terceiros) === 1;
-  const allSpotsFull = remainingSpots < 1 && (!hasCollaboratorOption || remainingCollaborators < 1);
-  const signupOptions = [
-    remainingSpots > 0
-      ? `<option value="Participante">Participante (${escapeHtml(remainingSpots)} vaga(s))</option>`
-      : '<option value="Participante" data-waitlist="true">Participante · entrar na lista de espera</option>',
-  ];
-  if (hasCollaboratorOption) {
-    signupOptions.push(remainingCollaborators > 0
-      ? `<option value="Colaborador">Colaborador (${escapeHtml(remainingCollaborators)} vaga(s))</option>`
-      : '<option value="Colaborador" data-waitlist="true">Colaborador · entrar na lista de espera</option>');
+  if (alreadySubscribed) {
+    return `
+      <section class="event-subscription subscribed">
+        <div>
+          <span class="page-kicker">Inscrição</span>
+          <h2>Você já está inscrito</h2>
+        </div>
+        <p>Seu nome já foi registrado neste evento. Restam ${escapeHtml(remainingSpots)} vagas e ${escapeHtml(remainingCollaborators)} vagas de colaborador.</p>
+      </section>
+    `;
+  }
+
+  if (remainingSpots <= 0 && remainingCollaborators <= 0) {
+    return `
+      <section class="event-subscription closed">
+        <div>
+          <span class="page-kicker">Inscrição</span>
+          <h2>Evento lotado</h2>
+        </div>
+        <p>Não há vagas disponíveis para este evento no momento.</p>
+      </section>
+    `;
   }
 
   return `
-    <section class="event-subscription${allSpotsFull ? ' event-subscription-waitlist' : ''}">
+    <section class="event-subscription">
       <div>
         <span class="page-kicker">Inscrição</span>
-        <h2>${allSpotsFull ? 'Evento lotado — entre na lista de espera' : 'Quero participar'}</h2>
+        <h2>Quero participar</h2>
       </div>
-      ${allSpotsFull
-        ? '<p>Sem vagas disponíveis no momento. Entre na fila e sua inscrição será confirmada automaticamente quando surgir uma vaga.</p>'
-        : ''}
       <form data-form-type="subscribeEvent">
         <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
         <div class="event-action-fields">
           <label>
             Tipo de inscrição
-            <select name="tipo_inscricao" required>
-              ${signupOptions.join('')}
+            <select name="tipo_inscricao">
+              <option value="Participante" ${remainingSpots < 1 ? 'disabled' : ''}>Participante (${escapeHtml(remainingSpots)} vaga(s))</option>
+              ${Number(event?.suporte_terceiros) === 1 ? `<option value="Colaborador" ${remainingCollaborators < 1 ? 'disabled' : ''} ${remainingSpots < 1 ? 'selected' : ''}>Colaborador (${escapeHtml(remainingCollaborators)} vaga(s))</option>` : ''}
             </select>
           </label>
         </div>
         <p class="subscription-capacity">${escapeHtml(remainingSpots)} vaga(s) para participantes · ${escapeHtml(remainingCollaborators)} para colaboradores</p>
-        <button class="btn" type="submit">${allSpotsFull ? 'Entrar na lista de espera' : 'Continuar'}</button>
+        <button class="btn" type="submit">Inscrever-se</button>
       </form>
     </section>
   `;
@@ -600,13 +558,8 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
         const form = new FormData(formElement);
         const data = Object.fromEntries(form.entries());
         if ('${route}' === 'criar-evento') data.notifyUserIds = form.getAll('notifyUserIds');
-        const selectedOption = formElement.querySelector('[name="tipo_inscricao"] option:checked');
-        const formType = formElement.getAttribute('data-form-type') === 'subscribeEvent'
-          && selectedOption?.dataset.waitlist === 'true'
-          ? 'joinEventWaitlist'
-          : formElement.getAttribute('data-form-type');
         const message = JSON.stringify({
-          type: formType || ('${route}' === 'cadastro' ? 'register' : '${route}' === 'criar-evento' ? 'createEvent' : '${route}' === 'editar-perfil' ? 'updateProfile' : 'login'),
+          type: formElement.getAttribute('data-form-type') || ('${route}' === 'cadastro' ? 'register' : '${route}' === 'criar-evento' ? 'createEvent' : '${route}' === 'editar-perfil' ? 'updateProfile' : 'login'),
           ...data,
           password: data.password
         });

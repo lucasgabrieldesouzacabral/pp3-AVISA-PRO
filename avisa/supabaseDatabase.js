@@ -625,30 +625,6 @@ export async function getEventSubscribers(id_evento) {
     .sort((first, second) => String(first.nome_completo).localeCompare(String(second.nome_completo)));
 }
 
-export async function getEventWaitlist(id_evento) {
-  const client = getSupabaseClient();
-  const { data, error } = await client
-    .from('lista_espera_evento')
-    .select('*')
-    .eq('id_evento', Number(id_evento))
-    .order('id_espera', { ascending: true });
-
-  if (error) throw error;
-  if (!data?.length) return [];
-
-  const users = await fetchUsersByIds(data.map((entry) => entry.id_usuario));
-  const positionsByType = {};
-  return data.map((entry) => {
-    positionsByType[entry.tipo_inscricao] = (positionsByType[entry.tipo_inscricao] || 0) + 1;
-    return {
-      ...entry,
-      posicao: positionsByType[entry.tipo_inscricao],
-      nome_completo: users[Number(entry.id_usuario)]?.nome_completo || 'Usuário',
-      tipo_usuario: users[Number(entry.id_usuario)]?.tipo_usuario || '',
-    };
-  });
-}
-
 export async function getEventById(id_evento) {
   const eventId = Number(id_evento);
   const client = getSupabaseClient();
@@ -663,11 +639,7 @@ export async function getEventById(id_evento) {
     event.id_rejeitador,
   ]);
 
-  const { data: subscriptionsData, error: subscriptionsError } = await client
-    .from('inscricoes_evento')
-    .select('id_usuario')
-    .eq('id_evento', eventId);
-  if (subscriptionsError) throw subscriptionsError;
+  const { data: subscriptionsData } = await client.from('inscricoes_evento').select('id_usuario').eq('id_evento', eventId);
 
   return {
     ...event,
@@ -677,7 +649,6 @@ export async function getEventById(id_evento) {
     nome_rejeitador: users[Number(event.id_rejeitador)]?.nome_completo || '',
     total_inscritos: subscriptionsData?.length || 0,
     inscricoes: await getEventSubscribers(eventId),
-    lista_espera: await getEventWaitlist(eventId),
   };
 }
 
@@ -710,20 +681,9 @@ export async function subscribeToEvent(payload = {}) {
     .maybeSingle();
 
   if (alreadyRegistered) throw new Error('Você já está inscrito neste evento.');
-  const { data: alreadyWaiting, error: waitlistError } = await client
-    .from('lista_espera_evento')
-    .select('id_espera')
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (waitlistError) throw waitlistError;
-  if (alreadyWaiting) throw new Error('Você já está na lista de espera deste evento.');
 
   const remainingSpots = Number(event.vagas_disponiveis || 0);
   const remainingCollaborators = Number(event.colaboradores_disponiveis || 0);
-  if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
-    throw new Error('Este evento não aceita inscrições de colaboradores.');
-  }
   if ((tipoInscricao === 'Colaborador' ? remainingCollaborators : remainingSpots) < 1) {
     throw new Error(tipoInscricao === 'Colaborador'
       ? 'A quantidade de colaboradores deste evento já foi preenchida.'
@@ -747,190 +707,6 @@ export async function subscribeToEvent(payload = {}) {
   if (updateError) throw updateError;
 
   await createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi registrada com sucesso.`);
-  return getEventById(eventId);
-}
-
-export async function joinEventWaitlist(payload = {}) {
-  const eventId = Number(payload.id_evento);
-  const userId = Number(payload.id_usuario);
-  const tipoInscricao = normalizeText(payload.tipo_inscricao || 'Participante');
-  const justificativaContribuicao = normalizeText(payload.justificativa_contribuicao || '');
-
-  if (!Number.isSafeInteger(eventId) || eventId < 1) throw new Error('Evento inválido.');
-  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário inválido.');
-  if (!['Participante', 'Colaborador'].includes(tipoInscricao)) {
-    throw new Error('Selecione um tipo de inscrição válido.');
-  }
-
-  const client = getSupabaseClient();
-  const { data: user, error: userError } = await client
-    .from('usuarios')
-    .select('id_usuario')
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (userError) throw userError;
-  if (!user) throw new Error('Usuário não encontrado.');
-
-  const { data: event, error: eventError } = await client
-    .from('eventos')
-    .select('*')
-    .eq('id_evento', eventId)
-    .maybeSingle();
-  if (eventError) throw eventError;
-  if (!event) throw new Error('Evento não encontrado.');
-  if (event.status !== 'Confirmado') throw new Error('Somente eventos confirmados aceitam inscrições.');
-  if (Number(event.id_organizador_principal) === userId) {
-    throw new Error('O organizador não pode entrar na lista de espera do próprio evento.');
-  }
-  if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
-    throw new Error('Este evento não aceita inscrições de colaboradores.');
-  }
-
-  const { data: alreadyRegistered, error: registrationError } = await client
-    .from('inscricoes_evento')
-    .select('id_usuario')
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (registrationError) throw registrationError;
-  if (alreadyRegistered) throw new Error('Você já está inscrito neste evento.');
-
-  const { data: existingEntry, error: existingEntryError } = await client
-    .from('lista_espera_evento')
-    .select('id_espera')
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (existingEntryError) throw existingEntryError;
-  if (existingEntry) throw new Error('Você já está na lista de espera deste evento.');
-
-  const remainingSpots = tipoInscricao === 'Colaborador'
-    ? Number(event.colaboradores_disponiveis || 0)
-    : Number(event.vagas_disponiveis || 0);
-  if (remainingSpots > 0) throw new Error('Ainda há vagas disponíveis. Faça sua inscrição normalmente.');
-
-  const { error: insertError } = await client.from('lista_espera_evento').insert({
-    id_usuario: userId,
-    id_evento: eventId,
-    tipo_inscricao: tipoInscricao,
-    justificativa_contribuicao: justificativaContribuicao || null,
-  });
-  if (insertError) throw insertError;
-
-  await createNotification(
-    userId,
-    `Você entrou na lista de espera de "${event.titulo}". Consulte os detalhes do evento para acompanhar sua posição.`
-  );
-  return getEventById(eventId);
-}
-
-export async function leaveEventWaitlist(payload = {}) {
-  const eventId = Number(payload.id_evento);
-  const userId = Number(payload.id_usuario);
-  if (!Number.isSafeInteger(eventId) || eventId < 1 || !Number.isSafeInteger(userId) || userId < 1) {
-    throw new Error('Evento ou usuário inválido.');
-  }
-
-  const client = getSupabaseClient();
-  const { data: entry, error: lookupError } = await client
-    .from('lista_espera_evento')
-    .select('id_espera')
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (lookupError) throw lookupError;
-  if (!entry) throw new Error('Você não está na lista de espera deste evento.');
-
-  const { error } = await client
-    .from('lista_espera_evento')
-    .delete()
-    .eq('id_espera', entry.id_espera);
-  if (error) throw error;
-  return getEventById(eventId);
-}
-
-export async function cancelEventRegistration(payload = {}) {
-  const eventId = Number(payload.id_evento);
-  const userId = Number(payload.id_usuario);
-  if (!Number.isSafeInteger(eventId) || eventId < 1 || !Number.isSafeInteger(userId) || userId < 1) {
-    throw new Error('Evento ou usuário inválido.');
-  }
-
-  const client = getSupabaseClient();
-  const { data: subscription, error: lookupError } = await client
-    .from('inscricoes_evento')
-    .select('tipo_inscricao, justificativa_contribuicao')
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId)
-    .maybeSingle();
-  if (lookupError) throw lookupError;
-  if (!subscription) throw new Error('Você não está inscrito neste evento.');
-
-  const { data: event, error: eventError } = await client
-    .from('eventos')
-    .select('titulo, status')
-    .eq('id_evento', eventId)
-    .maybeSingle();
-  if (eventError) throw eventError;
-  if (!event) throw new Error('Evento não encontrado.');
-
-  const { error: deleteError } = await client
-    .from('inscricoes_evento')
-    .delete()
-    .eq('id_evento', eventId)
-    .eq('id_usuario', userId);
-  if (deleteError) throw deleteError;
-
-  const capacityColumn = subscription.tipo_inscricao === 'Colaborador'
-    ? 'colaboradores_disponiveis'
-    : 'vagas_disponiveis';
-
-  const { data: nextWaiter, error: queueError } = event.status === 'Confirmado'
-    ? await client
-      .from('lista_espera_evento')
-      .select('id_espera, id_usuario, tipo_inscricao, justificativa_contribuicao')
-      .eq('id_evento', eventId)
-      .eq('tipo_inscricao', subscription.tipo_inscricao)
-      .order('id_espera', { ascending: true })
-      .limit(1)
-      .maybeSingle()
-    : { data: null, error: null };
-  if (queueError) throw queueError;
-
-  if (nextWaiter) {
-    const { error: insertError } = await client.from('inscricoes_evento').insert({
-      id_usuario: nextWaiter.id_usuario,
-      id_evento: eventId,
-      tipo_inscricao: nextWaiter.tipo_inscricao,
-      justificativa_contribuicao: nextWaiter.justificativa_contribuicao,
-      presenca_confirmada: 0,
-    });
-    if (insertError) throw insertError;
-
-    const { error: queueDeleteError } = await client
-      .from('lista_espera_evento')
-      .delete()
-      .eq('id_espera', nextWaiter.id_espera);
-    if (queueDeleteError) throw queueDeleteError;
-    await createNotification(
-      nextWaiter.id_usuario,
-      `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
-    );
-  } else {
-    const { data: currentEvent, error: currentEventError } = await client
-      .from('eventos')
-      .select(capacityColumn)
-      .eq('id_evento', eventId)
-      .single();
-    if (currentEventError) throw currentEventError;
-    const { error: updateError } = await client
-      .from('eventos')
-      .update({ [capacityColumn]: Number(currentEvent[capacityColumn] || 0) + 1 })
-      .eq('id_evento', eventId);
-    if (updateError) throw updateError;
-  }
-
-  await createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
   return getEventById(eventId);
 }
 

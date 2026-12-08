@@ -993,107 +993,6 @@ button {
   color: var(--muted);
 }
 
-.event-subscription-waitlist {
-  border-color: rgba(74, 92, 28, 0.22);
-  background:
-    radial-gradient(circle at 100% 0, rgba(215, 235, 122, 0.3), transparent 38%),
-    linear-gradient(135deg, rgba(255, 252, 245, 0.98), rgba(244, 249, 216, 0.88));
-  box-shadow: 0 14px 36px rgba(47, 60, 20, 0.08);
-}
-
-.event-subscription-waitlist .page-kicker {
-  color: var(--olive);
-}
-
-.event-waitlist-heading {
-  display: grid;
-  gap: 3px;
-  margin-top: 8px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
-.waitlist-status {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border: 1px solid rgba(74, 92, 28, 0.14);
-  border-radius: 16px;
-  background: rgba(255, 252, 245, 0.76);
-}
-
-.waitlist-status p {
-  line-height: 1.55;
-}
-
-.waitlist-status strong {
-  color: var(--forest);
-}
-
-.waitlist-position {
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 14px;
-  background: var(--forest);
-  color: var(--lime);
-  font-family: 'Fraunces', serif;
-  font-size: 1.25rem;
-  font-weight: 700;
-  box-shadow: 0 5px 12px rgba(31, 42, 12, 0.16);
-}
-
-.waitlist-list {
-  gap: 8px;
-}
-
-.waitlist-item {
-  display: grid !important;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  justify-content: initial !important;
-  padding: 10px 12px !important;
-  border-color: rgba(47, 60, 20, 0.1) !important;
-  background: rgba(255, 252, 245, 0.78) !important;
-}
-
-.waitlist-item .waitlist-position {
-  width: 34px;
-  height: 34px;
-  flex-basis: 34px;
-  border-radius: 11px;
-  font-family: 'Outfit', system-ui, sans-serif;
-  font-size: 0.95rem;
-}
-
-.waitlist-person {
-  min-width: 0;
-}
-
-.waitlist-person strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.waitlist-person small {
-  display: block;
-  margin-top: 2px;
-}
-
-.waitlist-item .waitlist-type {
-  padding: 6px 10px;
-  border: 1px solid rgba(74, 92, 28, 0.12);
-  border-radius: 999px;
-  background: rgba(215, 235, 122, 0.24);
-  color: var(--forest);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: none;
-}
-
 .moderation-actions {
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(260px, 1.1fr);
@@ -2754,19 +2653,6 @@ button {
 
   .notification-item {
     padding: 15px;
-  }
-
-  .waitlist-status {
-    align-items: flex-start;
-  }
-
-  .waitlist-item {
-    grid-template-columns: 34px minmax(0, 1fr);
-  }
-
-  .waitlist-item .waitlist-type {
-    grid-column: 2;
-    justify-self: start;
   }
 }
 
