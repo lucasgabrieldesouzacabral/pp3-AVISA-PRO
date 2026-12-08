@@ -912,10 +912,6 @@ export async function cancelEventRegistration(payload = {}) {
       .delete()
       .eq('id_espera', nextWaiter.id_espera);
     if (queueDeleteError) throw queueDeleteError;
-    await createNotification(
-      nextWaiter.id_usuario,
-      `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
-    );
   } else {
     const { data: currentEvent, error: currentEventError } = await client
       .from('eventos')
@@ -930,8 +926,37 @@ export async function cancelEventRegistration(payload = {}) {
     if (updateError) throw updateError;
   }
 
-  await createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
-  return getEventById(eventId);
+  const notificationTimestamp = new Date().toISOString();
+  const notificationRows = [{
+    id_usuario: userId,
+    mensagem: `Sua inscrição no evento "${event.titulo}" foi cancelada.`,
+    data_envio: notificationTimestamp,
+    lida: 0,
+  }];
+  if (nextWaiter) {
+    notificationRows.push({
+      id_usuario: nextWaiter.id_usuario,
+      mensagem: `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`,
+      data_envio: notificationTimestamp,
+      lida: 0,
+    });
+  }
+
+  let notificationError;
+  try {
+    const { error: notificationInsertError } = await client
+      .from('notificacoes')
+      .insert(notificationRows);
+    if (notificationInsertError) throw notificationInsertError;
+  } catch (error) {
+    notificationError = error.message || String(error);
+  }
+
+  const updatedEvent = await getEventById(eventId);
+  return {
+    ...updatedEvent,
+    ...(notificationError ? { notificationError } : {}),
+  };
 }
 
 export async function confirmEvent(id_evento, id_usuario) {

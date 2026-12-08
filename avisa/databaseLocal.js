@@ -927,8 +927,17 @@ export function cancelEventRegistration(payload = {}) {
       ));
     }
 
-    createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
-    return getEventById(eventId);
+    const notificationErrors = [];
+    try {
+      createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
+    } catch (error) {
+      notificationErrors.push(error.message || String(error));
+    }
+
+    const updatedEvent = getEventById(eventId);
+    return notificationErrors.length
+      ? { ...updatedEvent, notificationError: notificationErrors.join('; ') }
+      : updatedEvent;
   }
 
   const database = getDatabase();
@@ -978,14 +987,27 @@ export function cancelEventRegistration(payload = {}) {
     }
   });
 
+  const notificationErrors = [];
   if (promotedUserId) {
-    createNotification(
-      promotedUserId,
-      `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
-    );
+    try {
+      createNotification(
+        promotedUserId,
+        `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
+      );
+    } catch (error) {
+      notificationErrors.push(error.message || String(error));
+    }
   }
-  createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
-  return getEventById(eventId);
+  try {
+    createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
+  } catch (error) {
+    notificationErrors.push(error.message || String(error));
+  }
+
+  const updatedEvent = getEventById(eventId);
+  return notificationErrors.length
+    ? { ...updatedEvent, notificationError: notificationErrors.join('; ') }
+    : updatedEvent;
 }
 
 export function rejectEvent(id_evento, id_usuario, justification) {

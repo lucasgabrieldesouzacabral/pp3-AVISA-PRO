@@ -329,15 +329,22 @@ export default function App() {
           ...data,
           id_usuario: user.id_usuario,
         });
-        setEvents(await discenteAuthRoutes.getEvents());
-        setNotifications(await discenteAuthRoutes.getNotifications(user.id_usuario));
+        setEvents((current) => current.map((event) => (
+          Number(event.id_evento) === Number(updatedEvent.id_evento)
+            ? { ...event, ...updatedEvent }
+            : event
+        )));
         setSelectedEvent(updatedEvent);
         setRoute('visualizar-evento');
+        const notificationWarning = updatedEvent.notificationError
+          ? ` Houve uma falha ao enviar as notificações: ${updatedEvent.notificationError}`
+          : '';
         showAlert(
-          'Inscrição cancelada',
-          updatedEvent.status === 'Confirmado'
+          notificationWarning ? 'Inscrição cancelada com aviso' : 'Inscrição cancelada',
+          `${updatedEvent.status === 'Confirmado'
             ? 'Sua inscrição foi cancelada. Se havia alguém na lista de espera, a próxima pessoa foi inscrita automaticamente.'
-            : 'Sua inscrição foi cancelada.'
+            : 'Sua inscrição foi cancelada.'}${notificationWarning}`,
+          notificationWarning ? 'warning' : 'success'
         );
         return;
       }
