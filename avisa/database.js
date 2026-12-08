@@ -15,6 +15,7 @@ export const markAllNotificationsAsRead = databaseModule.markAllNotificationsAsR
 export const createEvent = databaseModule.createEvent;
 export const getEvents = databaseModule.getEvents;
 export const getEventSubscribers = databaseModule.getEventSubscribers;
+export const getEventSubscriberReport = databaseModule.getEventSubscriberReport;
 export const getEventWaitlist = databaseModule.getEventWaitlist;
 export const getEventById = databaseModule.getEventById;
 export const subscribeToEvent = databaseModule.subscribeToEvent;

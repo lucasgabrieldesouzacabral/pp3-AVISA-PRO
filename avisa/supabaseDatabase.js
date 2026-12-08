@@ -625,6 +625,62 @@ export async function getEventSubscribers(id_evento) {
     .sort((first, second) => String(first.nome_completo).localeCompare(String(second.nome_completo)));
 }
 
+export async function getEventSubscriberReport(id_evento, requesterId) {
+  const eventId = Number(id_evento);
+  const userId = Number(requesterId);
+  if (!Number.isSafeInteger(eventId) || eventId < 1) throw new Error('Evento inválido.');
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário não autenticado.');
+
+  const client = getSupabaseClient();
+  const { data: event, error: eventError } = await client
+    .from('eventos')
+    .select('id_evento, id_organizador_principal')
+    .eq('id_evento', eventId)
+    .maybeSingle();
+
+  if (eventError) throw eventError;
+  if (!event) throw new Error('Não foi possível localizar este evento.');
+  if (Number(event.id_organizador_principal) !== userId) {
+    throw new Error('Somente o organizador deste evento pode exportar os inscritos.');
+  }
+
+  const { data: subscriptions, error: subscriptionsError } = await client
+    .from('inscricoes_evento')
+    .select('id_usuario, tipo_inscricao')
+    .eq('id_evento', eventId);
+
+  if (subscriptionsError) throw subscriptionsError;
+  if (!subscriptions?.length) return [];
+
+  const userIds = [...new Set(subscriptions.map((subscription) => Number(subscription.id_usuario)))];
+  const [usersResult, servidoresResult] = await Promise.all([
+    client.from('usuarios').select('id_usuario, nome_completo, tipo_usuario, matricula').in('id_usuario', userIds),
+    client.from('servidores').select('id_usuario, cpf').in('id_usuario', userIds),
+  ]);
+
+  if (usersResult.error) throw usersResult.error;
+  if (servidoresResult.error) throw servidoresResult.error;
+
+  const usersById = new Map((usersResult.data || []).map((user) => [Number(user.id_usuario), user]));
+  const cpfById = new Map((servidoresResult.data || []).map((profile) => [Number(profile.id_usuario), profile.cpf]));
+
+  return subscriptions
+    .map((subscription) => {
+      const subscriberId = Number(subscription.id_usuario);
+      const user = usersById.get(subscriberId);
+      const role = user?.tipo_usuario || '';
+      return {
+        nome_completo: user?.nome_completo || 'Usuário',
+        tipo_usuario: role,
+        tipo_inscricao: subscription.tipo_inscricao || 'Participante',
+        matricula: role === 'Discente' ? user?.matricula || '' : '',
+        cpf: role === 'Servidor' ? cpfById.get(subscriberId) || '' : '',
+        CNDB: '',
+      };
+    })
+    .sort((first, second) => String(first.nome_completo).localeCompare(String(second.nome_completo)));
+}
+
 export async function getEventWaitlist(id_evento) {
   const client = getSupabaseClient();
   const { data, error } = await client

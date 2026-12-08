@@ -535,6 +535,60 @@ export function getEventSubscribers(id_evento) {
   );
 }
 
+export function getEventSubscriberReport(id_evento, requesterId) {
+  const eventId = Number(id_evento);
+  const userId = Number(requesterId);
+  if (!Number.isSafeInteger(eventId) || eventId < 1) throw new Error('Evento inválido.');
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário não autenticado.');
+
+  let event;
+  if (Platform.OS === 'web') {
+    event = getWebEvents().find((currentEvent) => Number(currentEvent.id_evento) === eventId);
+  } else {
+    event = getDatabase().getFirstSync(
+      'SELECT id_evento, id_organizador_principal FROM eventos WHERE id_evento = ?',
+      [eventId]
+    );
+  }
+
+  if (!event) throw new Error('Não foi possível localizar este evento.');
+  if (Number(event.id_organizador_principal) !== userId) {
+    throw new Error('Somente o organizador deste evento pode exportar os inscritos.');
+  }
+
+  if (Platform.OS === 'web') {
+    const users = getWebUsers();
+    return getWebSubscriptions()
+      .filter((subscription) => Number(subscription.id_evento) === eventId)
+      .map((subscription) => {
+        const user = users.find((currentUser) => Number(currentUser.id_usuario) === Number(subscription.id_usuario));
+        const role = user?.tipo_usuario || '';
+        return {
+          nome_completo: user?.nome_completo || 'Usuário',
+          tipo_usuario: role,
+          tipo_inscricao: subscription.tipo_inscricao || 'Participante',
+          matricula: role === 'Discente' ? user?.matricula || '' : '',
+          cpf: role === 'Servidor' ? user?.cpf || '' : '',
+          CNDB: '',
+        };
+      })
+      .sort((first, second) => String(first.nome_completo).localeCompare(String(second.nome_completo)));
+  }
+
+  return getDatabase().getAllSync(
+    `SELECT u.nome_completo, u.tipo_usuario, ie.tipo_inscricao,
+            CASE WHEN u.tipo_usuario = 'Discente' THEN u.matricula ELSE '' END AS matricula,
+            CASE WHEN u.tipo_usuario = 'Servidor' THEN s.cpf ELSE '' END AS cpf,
+            '' AS CNDB
+     FROM inscricoes_evento ie
+     JOIN usuarios u ON u.id_usuario = ie.id_usuario
+     LEFT JOIN servidores s ON s.id_usuario = u.id_usuario
+     WHERE ie.id_evento = ?
+     ORDER BY u.nome_completo COLLATE NOCASE ASC`,
+    [eventId]
+  );
+}
+
 export function getEventWaitlist(id_evento) {
   const eventId = Number(id_evento);
   if (!Number.isSafeInteger(eventId) || eventId < 1) return [];

@@ -870,15 +870,16 @@ button {
 
 .event-moderation {
   width: min(100%, 900px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 20px;
+  display: block;
+  margin: 20px auto 0;
   padding: 22px 24px;
   border: 1px solid rgba(74, 92, 28, 0.2);
   border-radius: 20px;
   background: linear-gradient(135deg, rgba(215, 235, 122, 0.28), rgba(255, 252, 245, 0.9));
+}
+
+.event-moderation > div:first-child {
+  margin-bottom: 16px;
 }
 
 .event-moderation h2 {
@@ -892,12 +893,19 @@ button {
   color: var(--muted);
 }
 
-.event-moderation form {
-  flex: 0 0 260px;
+.event-moderation > div,
+.moderation-actions,
+.moderation-actions form {
+  min-width: 0;
 }
 
 .event-moderation .btn {
+  height: auto;
+  min-height: 50px;
   margin-top: 0;
+  padding: 12px 16px;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .event-subscription {
@@ -1095,16 +1103,16 @@ button {
 }
 
 .moderation-actions {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(260px, 1.1fr);
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   gap: 14px;
-  flex: 1;
 }
 
 .moderation-actions form {
   display: flex;
   flex-direction: column;
+  width: 100%;
   gap: 8px;
 }
 
@@ -1116,6 +1124,7 @@ button {
 
 .reject-form textarea {
   width: 100%;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -2820,21 +2829,32 @@ button {
   }
 
   .event-moderation {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 14px;
     padding: 18px;
-  }
-
-  .event-moderation form {
-    flex-basis: auto;
-  }
-
-  .moderation-actions {
-    grid-template-columns: 1fr;
   }
 
   .event-action-fields {
     grid-template-columns: 1fr;
   }
+}
+
+.event-moderation {
+  display: block !important;
+}
+
+.event-moderation .moderation-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  width: 100% !important;
+}
+
+.event-moderation .moderation-actions > form {
+  display: flex !important;
+  grid-column: 1 / -1 !important;
+  flex-direction: column !important;
+  width: 100% !important;
+}
+
+.event-moderation .moderation-actions .btn {
+  width: 100% !important;
 }

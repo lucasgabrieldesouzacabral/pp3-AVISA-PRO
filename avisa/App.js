@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
 import discenteAuthRoutes from './services/discenteAuth';
 import {
@@ -18,6 +20,50 @@ function notificationsAreEqual(current, next) {
     return keys.length === Object.keys(nextNotification).length
       && keys.every((key) => notification[key] === nextNotification[key]);
   });
+}
+
+function escapeCsvCell(value) {
+  const text = String(value ?? '');
+  const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
+}
+
+function createSubscriberCsv(subscribers) {
+  const columns = [
+    ['Nome completo', 'nome_completo'],
+    ['Tipo de inscrição', 'tipo_inscricao'],
+    ['Tipo de usuário', 'tipo_usuario'],
+    ['Matrícula', 'matricula'],
+    ['CPF', 'cpf'],
+    ['CNDB', 'CNDB'],
+  ];
+  return `${columns.map(([label]) => escapeCsvCell(label)).join(',')}\r\n${subscribers
+    .map((subscriber) => columns.map(([, key]) => escapeCsvCell(subscriber[key])).join(','))
+    .join('\r\n')}`;
+}
+
+function encodeCsvAsUtf16LE(csv) {
+  const bytes = new Uint8Array(2 + csv.length * 2);
+  bytes[0] = 0xff;
+  bytes[1] = 0xfe;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const codeUnit = csv.charCodeAt(index);
+    bytes[2 + index * 2] = codeUnit & 0xff;
+    bytes[3 + index * 2] = codeUnit >>> 8;
+  }
+
+  return bytes;
+}
+
+function createSubscriberFilename(eventTitle) {
+  const safeTitle = String(eventTitle || 'evento')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'evento';
+  return `inscritos-${safeTitle}-${Date.now()}.csv`;
 }
 
 export default function App() {
@@ -160,6 +206,37 @@ export default function App() {
           ja_inscrito: !!user?.id_usuario && registrations.some((subscription) => Number(subscription.id_usuario) === Number(user.id_usuario)),
         });
         setRoute('visualizar-evento');
+        return;
+      }
+
+      if (data.type === 'exportEventSubscriberReport') {
+        if (!user?.id_usuario) throw new Error('Entre na sua conta para exportar os inscritos.');
+        const subscribers = await discenteAuthRoutes.getEventSubscriberReport(data.id_evento, user.id_usuario);
+        const csv = encodeCsvAsUtf16LE(createSubscriberCsv(subscribers));
+        const filename = createSubscriberFilename(selectedEvent?.titulo);
+
+        if (Platform.OS === 'web') {
+          const fileUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-16le;' }));
+          const link = document.createElement('a');
+          link.href = fileUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+        } else {
+          if (!await Sharing.isAvailableAsync()) {
+            throw new Error('O compartilhamento de arquivos não está disponível neste dispositivo.');
+          }
+          const file = new File(Paths.cache, filename);
+          await file.write(csv);
+          await Sharing.shareAsync(file.uri, {
+            mimeType: 'text/csv',
+            dialogTitle: 'Compartilhar lista de inscritos',
+          });
+        }
+
+        showAlert('Relatório gerado', `${subscribers.length} inscrito(s) incluído(s) no arquivo CSV.`);
         return;
       }
 

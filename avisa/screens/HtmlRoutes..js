@@ -260,6 +260,10 @@ function renderEventSubscription(event, user) {
           <span class="page-kicker">Lista de inscritos</span>
           <h2>Participantes confirmados</h2>
         </div>
+        <form data-form-type="exportEventSubscriberReport">
+          <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
+          <button class="btn btn-secondary" type="submit">Exportar inscritos (CSV)</button>
+        </form>
         ${!subscribers.length
           ? '<p class="event-subscription-empty">Ainda não há inscrições para este evento.</p>'
           : `<ul class="subscriber-list">${subscribers.map((subscription) => `
@@ -428,20 +432,20 @@ function renderEventModeration(event, user) {
   const canConfirm = ['Docente', 'Servidor'].includes(user?.tipo_usuario);
   if (!canConfirm || event.tipo_organizador !== 'Discente' || !['Pendente', 'Adiado'].includes(event.status)) return '';
 
-  return `<section class="event-moderation">
+  return `<section class="event-moderation" style="display:block">
     <div>
       <span class="page-kicker">Avaliação institucional</span>
       <h2>Este evento aguarda confirmação</h2>
       <p>Confirme a criação para liberar o evento como aprovado para os participantes.</p>
     </div>
-    <div class="moderation-actions">
-      <form data-form-type="confirmEvent">
+    <div class="moderation-actions" style="display:flex;flex-direction:column;align-items:stretch;width:100%">
+      <form data-form-type="confirmEvent" style="display:flex;flex-direction:column;width:100%">
         <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
-        <button class="btn" type="submit">Confirmar criação do evento</button>
+        <button class="btn" type="submit" style="display:block;width:100%">Confirmar criação do evento</button>
       </form>
-      <form class="reject-form" data-form-type="rejectEvent">
+      <form class="reject-form" data-form-type="rejectEvent" style="display:flex;flex-direction:column;width:100%">
         <input type="hidden" name="id_evento" value="${escapeHtml(event.id_evento)}" />
-        <button class="btn btn-danger" type="submit">Recusar criação</button>
+        <button class="btn btn-danger" type="submit" style="display:block;width:100%">Recusar criação</button>
         <label for="reject-justification">Justificativa obrigatória</label>
         <textarea id="reject-justification" name="justification" rows="3" required placeholder="Explique por que a criação foi recusada."></textarea>
       </form>

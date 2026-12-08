@@ -11,7 +11,7 @@ module.exports = {
     ios: {
       bundleIdentifier: 'org.name.avisa',
     },
-    plugins: ['expo-sqlite', 'expo-asset', 'expo-status-bar', 'expo-notifications'],
+    plugins: ['expo-sqlite', 'expo-asset', 'expo-status-bar', 'expo-notifications', 'expo-sharing'],
     extra: {
       EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
