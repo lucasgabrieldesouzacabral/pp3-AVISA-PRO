@@ -58,6 +58,16 @@ CREATE TABLE IF NOT EXISTS inscricoes_evento (
   PRIMARY KEY (id_usuario, id_evento)
 );
 
+CREATE TABLE IF NOT EXISTS lista_espera_evento (
+  id_espera BIGSERIAL PRIMARY KEY,
+  id_usuario BIGINT NOT NULL REFERENCES usuarios (id_usuario),
+  id_evento BIGINT NOT NULL REFERENCES eventos (id_evento),
+  tipo_inscricao TEXT NOT NULL CHECK (tipo_inscricao IN ('Participante', 'Colaborador')),
+  justificativa_contribuicao TEXT,
+  data_entrada TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (id_usuario, id_evento)
+);
+
 CREATE TABLE IF NOT EXISTS notificacoes (
   id_notificacao BIGSERIAL PRIMARY KEY,
   id_usuario BIGINT REFERENCES usuarios (id_usuario),
@@ -78,6 +88,7 @@ ALTER TABLE docentes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE servidores ENABLE ROW LEVEL SECURITY;
 ALTER TABLE eventos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE inscricoes_evento ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lista_espera_evento ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notificacoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario_interesses ENABLE ROW LEVEL SECURITY;
 
@@ -96,6 +107,10 @@ DROP POLICY IF EXISTS "eventos_public_update" ON eventos;
 DROP POLICY IF EXISTS "inscricoes_public_select" ON inscricoes_evento;
 DROP POLICY IF EXISTS "inscricoes_public_insert" ON inscricoes_evento;
 DROP POLICY IF EXISTS "inscricoes_public_update" ON inscricoes_evento;
+DROP POLICY IF EXISTS "inscricoes_public_delete" ON inscricoes_evento;
+DROP POLICY IF EXISTS "lista_espera_public_select" ON lista_espera_evento;
+DROP POLICY IF EXISTS "lista_espera_public_insert" ON lista_espera_evento;
+DROP POLICY IF EXISTS "lista_espera_public_delete" ON lista_espera_evento;
 DROP POLICY IF EXISTS "notificacoes_public_select" ON notificacoes;
 DROP POLICY IF EXISTS "notificacoes_public_insert" ON notificacoes;
 DROP POLICY IF EXISTS "notificacoes_public_update" ON notificacoes;
@@ -180,6 +195,26 @@ ON inscricoes_evento
 FOR UPDATE
 USING (true)
 WITH CHECK (true);
+
+CREATE POLICY "inscricoes_public_delete"
+ON inscricoes_evento
+FOR DELETE
+USING (true);
+
+CREATE POLICY "lista_espera_public_select"
+ON lista_espera_evento
+FOR SELECT
+USING (true);
+
+CREATE POLICY "lista_espera_public_insert"
+ON lista_espera_evento
+FOR INSERT
+WITH CHECK (true);
+
+CREATE POLICY "lista_espera_public_delete"
+ON lista_espera_evento
+FOR DELETE
+USING (true);
 
 CREATE POLICY "notificacoes_public_select"
 ON notificacoes

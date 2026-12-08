@@ -8,6 +8,7 @@ const WEB_INTERESTS_KEY = 'meuavisa.interesses';
 const WEB_EVENTS_KEY = 'meuavisa.eventos';
 const WEB_NOTIFICATIONS_KEY = 'meuavisa.notificacoes';
 const WEB_SUBSCRIPTIONS_KEY = 'meuavisa.inscricoes_evento';
+const WEB_WAITLIST_KEY = 'meuavisa.lista_espera_evento';
 
 function getDatabase() {
   if (Platform.OS === 'web') {
@@ -111,6 +112,18 @@ export function initDatabase() {
       justificativa_contribuicao TEXT,
       presenca_confirmada INTEGER NOT NULL DEFAULT 0 CHECK (presenca_confirmada IN (0, 1)),
       PRIMARY KEY (id_usuario, id_evento),
+      FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario),
+      FOREIGN KEY (id_evento) REFERENCES eventos (id_evento)
+    );
+
+    CREATE TABLE IF NOT EXISTS lista_espera_evento (
+      id_espera INTEGER PRIMARY KEY AUTOINCREMENT,
+      id_usuario INTEGER NOT NULL,
+      id_evento INTEGER NOT NULL,
+      tipo_inscricao TEXT NOT NULL CHECK (tipo_inscricao IN ('Participante', 'Colaborador')),
+      justificativa_contribuicao TEXT,
+      data_entrada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (id_usuario, id_evento),
       FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario),
       FOREIGN KEY (id_evento) REFERENCES eventos (id_evento)
     );
@@ -244,8 +257,16 @@ function getWebSubscriptions() {
   return JSON.parse(window.localStorage.getItem(WEB_SUBSCRIPTIONS_KEY) || '[]');
 }
 
+function getWebWaitlist() {
+  return JSON.parse(window.localStorage.getItem(WEB_WAITLIST_KEY) || '[]');
+}
+
 function saveWebSubscriptions(subscriptions) {
   window.localStorage.setItem(WEB_SUBSCRIPTIONS_KEY, JSON.stringify(subscriptions));
+}
+
+function saveWebWaitlist(waitlist) {
+  window.localStorage.setItem(WEB_WAITLIST_KEY, JSON.stringify(waitlist));
 }
 
 function saveWebNotifications(notifications) {
@@ -514,6 +535,44 @@ export function getEventSubscribers(id_evento) {
   );
 }
 
+export function getEventWaitlist(id_evento) {
+  const eventId = Number(id_evento);
+  if (!Number.isSafeInteger(eventId) || eventId < 1) return [];
+
+  if (Platform.OS === 'web') {
+    const users = getWebUsers();
+    const entries = getWebWaitlist()
+      .filter((entry) => Number(entry.id_evento) === eventId)
+      .sort((first, second) => Number(first.id_espera) - Number(second.id_espera));
+    const positionsByType = {};
+    return entries.map((entry) => {
+      positionsByType[entry.tipo_inscricao] = (positionsByType[entry.tipo_inscricao] || 0) + 1;
+      const user = users.find((currentUser) => Number(currentUser.id_usuario) === Number(entry.id_usuario));
+      return {
+        ...entry,
+        posicao: positionsByType[entry.tipo_inscricao],
+        nome_completo: user?.nome_completo || 'Usuário',
+        tipo_usuario: user?.tipo_usuario || '',
+      };
+    });
+  }
+
+  const entries = getDatabase().getAllSync(
+    `SELECT le.id_espera, le.id_usuario, le.id_evento, le.tipo_inscricao, le.data_entrada,
+            u.nome_completo, u.tipo_usuario
+     FROM lista_espera_evento le
+     JOIN usuarios u ON u.id_usuario = le.id_usuario
+     WHERE le.id_evento = ?
+     ORDER BY le.id_espera ASC`,
+    [eventId]
+  );
+  const positionsByType = {};
+  return entries.map((entry) => {
+    positionsByType[entry.tipo_inscricao] = (positionsByType[entry.tipo_inscricao] || 0) + 1;
+    return { ...entry, posicao: positionsByType[entry.tipo_inscricao] };
+  });
+}
+
 export function getEventById(id_evento) {
   const eventId = Number(id_evento);
 
@@ -535,6 +594,7 @@ export function getEventById(id_evento) {
       nome_rejeitador: rejecter?.nome_completo || '',
       total_inscritos: getWebSubscriptions().filter((subscription) => Number(subscription.id_evento) === eventId).length,
       inscricoes: getEventSubscribers(eventId),
+      lista_espera: getEventWaitlist(eventId),
     };
   }
 
@@ -557,6 +617,7 @@ export function getEventById(id_evento) {
       getDatabase().getFirstSync('SELECT COUNT(*) AS total_inscritos FROM inscricoes_evento WHERE id_evento = ?', [eventId])?.total_inscritos || 0
     ),
     inscricoes: getEventSubscribers(eventId),
+    lista_espera: getEventWaitlist(eventId),
   };
 }
 
@@ -595,9 +656,15 @@ export function subscribeToEvent(payload = {}) {
     if (subscriptions.some((subscription) => Number(subscription.id_usuario) === userId)) {
       throw new Error('Você já está inscrito neste evento.');
     }
+    if (getWebWaitlist().some((entry) => Number(entry.id_evento) === eventId && Number(entry.id_usuario) === userId)) {
+      throw new Error('Você já está na lista de espera deste evento.');
+    }
 
     const remainingSpots = Number(event.vagas_disponiveis || 0);
     const remainingCollaborators = Number(event.colaboradores_disponiveis || 0);
+    if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
+      throw new Error('Este evento não aceita inscrições de colaboradores.');
+    }
     if ((tipoInscricao === 'Colaborador' ? remainingCollaborators : remainingSpots) < 1) {
       throw new Error(tipoInscricao === 'Colaborador'
         ? 'A quantidade de colaboradores deste evento já foi preenchida.'
@@ -612,7 +679,7 @@ export function subscribeToEvent(payload = {}) {
       presenca_confirmada: 0,
     };
 
-    const nextSubscriptions = [subscription, ...getWebSubscriptions().filter((item) => Number(item.id_evento) !== eventId)];
+    const nextSubscriptions = [subscription, ...getWebSubscriptions()];
     saveWebSubscriptions(nextSubscriptions);
 
     const updatedEvent = {
@@ -649,9 +716,17 @@ export function subscribeToEvent(payload = {}) {
     [userId, eventId]
   );
   if (alreadyRegistered) throw new Error('Você já está inscrito neste evento.');
+  const alreadyWaiting = database.getFirstSync(
+    'SELECT id_espera FROM lista_espera_evento WHERE id_usuario = ? AND id_evento = ?',
+    [userId, eventId]
+  );
+  if (alreadyWaiting) throw new Error('Você já está na lista de espera deste evento.');
 
   const remainingSpots = Number(event.vagas_disponiveis || 0);
   const remainingCollaborators = Number(event.colaboradores_disponiveis || 0);
+  if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
+    throw new Error('Este evento não aceita inscrições de colaboradores.');
+  }
   if ((tipoInscricao === 'Colaborador' ? remainingCollaborators : remainingSpots) < 1) {
     throw new Error(tipoInscricao === 'Colaborador'
       ? 'A quantidade de colaboradores deste evento já foi preenchida.'
@@ -673,6 +748,243 @@ export function subscribeToEvent(payload = {}) {
 
   createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi registrada com sucesso.`);
 
+  return getEventById(eventId);
+}
+
+export function joinEventWaitlist(payload = {}) {
+  const eventId = Number(payload.id_evento);
+  const userId = Number(payload.id_usuario);
+  const tipoInscricao = String(payload.tipo_inscricao || 'Participante').trim();
+  const justificativaContribuicao = String(payload.justificativa_contribuicao || '').trim();
+
+  if (!Number.isSafeInteger(eventId) || eventId < 1) throw new Error('Evento inválido.');
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário inválido.');
+  if (!['Participante', 'Colaborador'].includes(tipoInscricao)) {
+    throw new Error('Selecione um tipo de inscrição válido.');
+  }
+
+  if (Platform.OS === 'web') {
+    const user = getWebUsers().find((item) => Number(item.id_usuario) === userId);
+    if (!user) throw new Error('Usuário não encontrado.');
+
+    const events = getWebEvents();
+    const event = events.find((item) => Number(item.id_evento) === eventId);
+    if (!event) throw new Error('Evento não encontrado.');
+    if (event.status !== 'Confirmado') throw new Error('Somente eventos confirmados aceitam inscrições.');
+    if (Number(event.id_organizador_principal) === userId) {
+      throw new Error('O organizador não pode entrar na lista de espera do próprio evento.');
+    }
+
+    if (getWebSubscriptions().some((item) => Number(item.id_evento) === eventId && Number(item.id_usuario) === userId)) {
+      throw new Error('Você já está inscrito neste evento.');
+    }
+
+    const waitlist = getWebWaitlist();
+    if (waitlist.some((item) => Number(item.id_evento) === eventId && Number(item.id_usuario) === userId)) {
+      throw new Error('Você já está na lista de espera deste evento.');
+    }
+
+    if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
+      throw new Error('Este evento não aceita inscrições de colaboradores.');
+    }
+
+    const isFull = tipoInscricao === 'Colaborador'
+      ? Number(event.colaboradores_disponiveis || 0) < 1
+      : Number(event.vagas_disponiveis || 0) < 1;
+    if (!isFull) throw new Error('Ainda há vagas disponíveis. Faça sua inscrição normalmente.');
+
+    const nextId = waitlist.reduce((maxId, entry) => Math.max(maxId, Number(entry.id_espera) || 0), 0) + 1;
+    const entry = {
+      id_espera: nextId,
+      id_usuario: userId,
+      id_evento: eventId,
+      tipo_inscricao: tipoInscricao,
+      justificativa_contribuicao: justificativaContribuicao || null,
+      data_entrada: new Date().toISOString(),
+    };
+    saveWebWaitlist([...waitlist, entry]);
+    createNotification(
+      userId,
+      `Você entrou na lista de espera de "${event.titulo}". Consulte os detalhes do evento para acompanhar sua posição.`
+    );
+    return getEventById(eventId);
+  }
+
+  const database = getDatabase();
+  const user = database.getFirstSync('SELECT id_usuario FROM usuarios WHERE id_usuario = ?', [userId]);
+  if (!user) throw new Error('Usuário não encontrado.');
+
+  const event = database.getFirstSync('SELECT * FROM eventos WHERE id_evento = ?', [eventId]);
+  if (!event) throw new Error('Evento não encontrado.');
+  if (event.status !== 'Confirmado') throw new Error('Somente eventos confirmados aceitam inscrições.');
+  if (Number(event.id_organizador_principal) === userId) {
+    throw new Error('O organizador não pode entrar na lista de espera do próprio evento.');
+  }
+
+  if (database.getFirstSync(
+    'SELECT id_usuario FROM inscricoes_evento WHERE id_usuario = ? AND id_evento = ?',
+    [userId, eventId]
+  )) throw new Error('Você já está inscrito neste evento.');
+
+  if (database.getFirstSync(
+    'SELECT id_espera FROM lista_espera_evento WHERE id_usuario = ? AND id_evento = ?',
+    [userId, eventId]
+  )) throw new Error('Você já está na lista de espera deste evento.');
+
+  if (tipoInscricao === 'Colaborador' && Number(event.suporte_terceiros) !== 1) {
+    throw new Error('Este evento não aceita inscrições de colaboradores.');
+  }
+
+  const remainingSpots = tipoInscricao === 'Colaborador'
+    ? Number(event.colaboradores_disponiveis || 0)
+    : Number(event.vagas_disponiveis || 0);
+  if (remainingSpots > 0) throw new Error('Ainda há vagas disponíveis. Faça sua inscrição normalmente.');
+
+  database.runSync(
+    `INSERT INTO lista_espera_evento (id_usuario, id_evento, tipo_inscricao, justificativa_contribuicao)
+     VALUES (?, ?, ?, ?)`,
+    [userId, eventId, tipoInscricao, justificativaContribuicao || null]
+  );
+  createNotification(
+    userId,
+    `Você entrou na lista de espera de "${event.titulo}". Consulte os detalhes do evento para acompanhar sua posição.`
+  );
+  return getEventById(eventId);
+}
+
+export function leaveEventWaitlist(payload = {}) {
+  const eventId = Number(payload.id_evento);
+  const userId = Number(payload.id_usuario);
+  if (!Number.isSafeInteger(eventId) || eventId < 1 || !Number.isSafeInteger(userId) || userId < 1) {
+    throw new Error('Evento ou usuário inválido.');
+  }
+
+  if (Platform.OS === 'web') {
+    const waitlist = getWebWaitlist();
+    const entry = waitlist.find((item) => Number(item.id_evento) === eventId && Number(item.id_usuario) === userId);
+    if (!entry) throw new Error('Você não está na lista de espera deste evento.');
+    saveWebWaitlist(waitlist.filter((item) => item !== entry));
+    return getEventById(eventId);
+  }
+
+  const database = getDatabase();
+  const result = database.runSync(
+    'DELETE FROM lista_espera_evento WHERE id_usuario = ? AND id_evento = ?',
+    [userId, eventId]
+  );
+  if (!result.changes) throw new Error('Você não está na lista de espera deste evento.');
+  return getEventById(eventId);
+}
+
+export function cancelEventRegistration(payload = {}) {
+  const eventId = Number(payload.id_evento);
+  const userId = Number(payload.id_usuario);
+  if (!Number.isSafeInteger(eventId) || eventId < 1 || !Number.isSafeInteger(userId) || userId < 1) {
+    throw new Error('Evento ou usuário inválido.');
+  }
+
+  if (Platform.OS === 'web') {
+    const event = getWebEvents().find((item) => Number(item.id_evento) === eventId);
+    if (!event) throw new Error('Evento não encontrado.');
+
+    const subscriptions = getWebSubscriptions();
+    const subscription = subscriptions.find(
+      (item) => Number(item.id_evento) === eventId && Number(item.id_usuario) === userId
+    );
+    if (!subscription) throw new Error('Você não está inscrito neste evento.');
+
+    saveWebSubscriptions(subscriptions.filter((item) => item !== subscription));
+    const events = getWebEvents();
+    const nextWaiter = event.status === 'Confirmado' ? getWebWaitlist()
+      .filter((item) => Number(item.id_evento) === eventId && item.tipo_inscricao === subscription.tipo_inscricao)
+      .sort((first, second) => Number(first.id_espera) - Number(second.id_espera))[0] : null;
+
+    if (nextWaiter) {
+      saveWebWaitlist(getWebWaitlist().filter((item) => item !== nextWaiter));
+      saveWebSubscriptions([{
+        id_usuario: Number(nextWaiter.id_usuario),
+        id_evento: eventId,
+        tipo_inscricao: nextWaiter.tipo_inscricao,
+        justificativa_contribuicao: nextWaiter.justificativa_contribuicao || null,
+        presenca_confirmada: 0,
+      }, ...getWebSubscriptions()]);
+      createNotification(
+        nextWaiter.id_usuario,
+        `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
+      );
+    } else {
+      const updatedEvent = {
+        ...event,
+        vagas_disponiveis: subscription.tipo_inscricao === 'Participante'
+          ? Number(event.vagas_disponiveis || 0) + 1
+          : Number(event.vagas_disponiveis || 0),
+        colaboradores_disponiveis: subscription.tipo_inscricao === 'Colaborador'
+          ? Number(event.colaboradores_disponiveis || 0) + 1
+          : Number(event.colaboradores_disponiveis || 0),
+      };
+      window.localStorage.setItem(WEB_EVENTS_KEY, JSON.stringify(
+        events.map((item) => Number(item.id_evento) === eventId ? updatedEvent : item)
+      ));
+    }
+
+    createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
+    return getEventById(eventId);
+  }
+
+  const database = getDatabase();
+  const subscription = database.getFirstSync(
+    'SELECT tipo_inscricao FROM inscricoes_evento WHERE id_usuario = ? AND id_evento = ?',
+    [userId, eventId]
+  );
+  if (!subscription) throw new Error('Você não está inscrito neste evento.');
+
+  const event = database.getFirstSync('SELECT * FROM eventos WHERE id_evento = ?', [eventId]);
+  if (!event) throw new Error('Evento não encontrado.');
+
+  let promotedUserId = null;
+  database.withTransactionSync(() => {
+    database.runSync(
+      'DELETE FROM inscricoes_evento WHERE id_usuario = ? AND id_evento = ?',
+      [userId, eventId]
+    );
+    const nextWaiter = event.status === 'Confirmado'
+      ? database.getFirstSync(
+        `SELECT id_espera, id_usuario, tipo_inscricao, justificativa_contribuicao
+         FROM lista_espera_evento
+         WHERE id_evento = ? AND tipo_inscricao = ?
+         ORDER BY id_espera ASC LIMIT 1`,
+        [eventId, subscription.tipo_inscricao]
+      )
+      : null;
+
+    if (nextWaiter) {
+      database.runSync(
+        `INSERT INTO inscricoes_evento (id_usuario, id_evento, tipo_inscricao, justificativa_contribuicao)
+         VALUES (?, ?, ?, ?)`,
+        [nextWaiter.id_usuario, eventId, nextWaiter.tipo_inscricao, nextWaiter.justificativa_contribuicao]
+      );
+      database.runSync('DELETE FROM lista_espera_evento WHERE id_espera = ?', [nextWaiter.id_espera]);
+      promotedUserId = Number(nextWaiter.id_usuario);
+    } else if (subscription.tipo_inscricao === 'Colaborador') {
+      database.runSync(
+        'UPDATE eventos SET colaboradores_disponiveis = colaboradores_disponiveis + 1 WHERE id_evento = ?',
+        [eventId]
+      );
+    } else {
+      database.runSync(
+        'UPDATE eventos SET vagas_disponiveis = vagas_disponiveis + 1 WHERE id_evento = ?',
+        [eventId]
+      );
+    }
+  });
+
+  if (promotedUserId) {
+    createNotification(
+      promotedUserId,
+      `Uma vaga foi liberada em "${event.titulo}" e sua inscrição foi confirmada.`
+    );
+  }
+  createNotification(userId, `Sua inscrição no evento "${event.titulo}" foi cancelada.`);
   return getEventById(eventId);
 }
 
