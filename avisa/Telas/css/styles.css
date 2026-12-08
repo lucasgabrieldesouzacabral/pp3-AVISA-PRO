@@ -2511,8 +2511,58 @@ button {
   font-weight: 600;
 }
 
-.event-interest-field .notification-help {
-  margin: 0 0 10px;
+.event-interest-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.event-interest-summary {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.event-interest-open {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 10px 14px;
+}
+
+@media (max-width: 640px) {
+  .event-interest-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .event-interest-open {
+    width: 100%;
+  }
+}
+
+.event-interest-modal {
+  z-index: 60;
+}
+
+.event-interest-modal-card {
+  width: min(100%, 720px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.event-interest-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.event-interest-modal-actions .btn {
+  margin-top: 0;
 }
 
 .timeline {

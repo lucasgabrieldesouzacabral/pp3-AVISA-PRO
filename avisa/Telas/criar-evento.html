@@ -141,30 +141,52 @@
 
           <fieldset class="field event-field event-interest-field">
             <legend>Interesses relacionados ao evento (opcional)</legend>
-            <p class="notification-help">Escolha até 8 áreas para destacar o evento para pessoas com interesses compatíveis.</p>
-            <div class="interest-options event-interest-options">
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Desenvolvimento Web" /><span>Desenvolvimento Web</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Inovação" /><span>Inovação</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Banco de Dados" /><span>Banco de Dados</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Redes de Computadores" /><span>Redes de Computadores</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Naturais" /><span>Ciências Naturais</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Política" /><span>Política</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Filosofia" /><span>Filosofia</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="História" /><span>História</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Sociologia" /><span>Sociologia</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Física" /><span>Física</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Humanas" /><span>Ciências Humanas</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Arte" /><span>Arte</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Química" /><span>Química</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Geografia" /><span>Geografia</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Línguas Estrangeiras" /><span>Línguas Estrangeiras</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Língua Portuguesa" /><span>Língua Portuguesa</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Empreendedorismo" /><span>Empreendedorismo</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Matemática" /><span>Matemática</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Literatura" /><span>Literatura</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Música" /><span>Música</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Jogos" /><span>Jogos</span></label>
-              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Cinema" /><span>Cinema</span></label>
+            <div class="event-interest-heading">
+              <p class="event-interest-summary" id="event-interest-summary">Nenhum interesse selecionado</p>
+              <button
+                class="btn btn-secondary event-interest-open"
+                id="event-interest-open"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="event-interest-modal"
+              >Selecionar interesses</button>
+            </div>
+            <div class="interest-modal event-interest-modal hidden" id="event-interest-modal" role="dialog" aria-modal="true" aria-labelledby="event-interest-modal-title">
+              <div class="interest-modal-card event-interest-modal-card">
+                <div class="modal-header">
+                  <h4 id="event-interest-modal-title">Interesses relacionados ao evento</h4>
+                  <button class="close-modal" type="button" data-close-event-interest aria-label="Fechar seleção">×</button>
+                </div>
+                <p class="modal-tip">Escolha até 8 áreas. Eventos com tags compatíveis podem ser destacados para pessoas interessadas.</p>
+                <div class="interest-options event-interest-options">
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Desenvolvimento Web" /><span>Desenvolvimento Web</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Inovação" /><span>Inovação</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Banco de Dados" /><span>Banco de Dados</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Redes de Computadores" /><span>Redes de Computadores</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Naturais" /><span>Ciências Naturais</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Política" /><span>Política</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Filosofia" /><span>Filosofia</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="História" /><span>História</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Sociologia" /><span>Sociologia</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Física" /><span>Física</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Humanas" /><span>Ciências Humanas</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Arte" /><span>Arte</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Química" /><span>Química</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Geografia" /><span>Geografia</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Línguas Estrangeiras" /><span>Línguas Estrangeiras</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Língua Portuguesa" /><span>Língua Portuguesa</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Empreendedorismo" /><span>Empreendedorismo</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Matemática" /><span>Matemática</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Literatura" /><span>Literatura</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Música" /><span>Música</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Jogos" /><span>Jogos</span></label>
+                  <label class="interest-option"><input type="checkbox" name="eventInterests" value="Cinema" /><span>Cinema</span></label>
+                </div>
+                <div class="event-interest-modal-actions">
+                  <button class="btn" type="button" data-close-event-interest>Concluir</button>
+                </div>
+              </div>
             </div>
           </fieldset>
 
@@ -270,12 +292,35 @@
       const dateHiddenInput = document.getElementById('event-date');
       const eventInterestChecks = Array.from(document.querySelectorAll('input[name="eventInterests"]'));
       const maxEventInterests = 8;
+      const eventInterestModal = document.getElementById('event-interest-modal');
+      const eventInterestOpenButton = document.getElementById('event-interest-open');
+      const eventInterestSummary = document.getElementById('event-interest-summary');
+      const eventInterestCloseButtons = document.querySelectorAll('[data-close-event-interest]');
 
       function updateEventInterestAvailability() {
-        const selectedCount = eventInterestChecks.filter((input) => input.checked).length;
+        const selected = eventInterestChecks.filter((input) => input.checked);
+        const selectedCount = selected.length;
         eventInterestChecks.forEach((input) => {
           input.disabled = !input.checked && selectedCount >= maxEventInterests;
         });
+        eventInterestSummary.textContent = selectedCount
+          ? `${selectedCount} interesse${selectedCount === 1 ? '' : 's'} selecionado${selectedCount === 1 ? '' : 's'}`
+          : 'Nenhum interesse selecionado';
+        eventInterestOpenButton.textContent = selectedCount
+          ? `Editar interesses (${selectedCount})`
+          : 'Selecionar interesses';
+      }
+
+      function openEventInterestModal() {
+        eventInterestModal.classList.remove('hidden');
+        eventInterestOpenButton.setAttribute('aria-expanded', 'true');
+        eventInterestCloseButtons[0].focus();
+      }
+
+      function closeEventInterestModal() {
+        eventInterestModal.classList.add('hidden');
+        eventInterestOpenButton.setAttribute('aria-expanded', 'false');
+        eventInterestOpenButton.focus();
       }
 
       function generateDateOptions() {
@@ -387,6 +432,18 @@
       });
       eventInterestChecks.forEach((input) => {
         input.addEventListener('change', updateEventInterestAvailability);
+      });
+      eventInterestOpenButton.addEventListener('click', openEventInterestModal);
+      eventInterestCloseButtons.forEach((button) => {
+        button.addEventListener('click', closeEventInterestModal);
+      });
+      eventInterestModal.addEventListener('click', (event) => {
+        if (event.target === eventInterestModal) closeEventInterestModal();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !eventInterestModal.classList.contains('hidden')) {
+          closeEventInterestModal();
+        }
       });
 
       generateDateOptions();
