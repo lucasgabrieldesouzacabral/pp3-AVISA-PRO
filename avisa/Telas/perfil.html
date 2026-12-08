@@ -183,6 +183,9 @@
                   <label class="interest-option"><input type="checkbox" value="Jogos" /><span>Jogos</span></label>
                   <label class="interest-option"><input type="checkbox" value="Cinema" /><span>Cinema</span></label>
                 </div>
+                <div class="interest-modal-actions">
+                  <button class="btn" id="confirm-interests" type="button">Confirmar seleção</button>
+                </div>
               </div>
             </div>
 
@@ -222,9 +225,13 @@
       const modal = document.getElementById('interest-modal');
       const addButton = document.querySelector('.interest-add-btn');
       const closeButton = document.querySelector('.close-modal');
+      const confirmButton = document.getElementById('confirm-interests');
       const interestChecks = Array.from(document.querySelectorAll('.interest-option input'));
       const tagList = document.getElementById('tag-list');
       const maxSelected = 8;
+      let savedInterests = Array.isArray(window.__AVISA_PROFILE__?.interesses)
+        ? [...window.__AVISA_PROFILE__.interesses]
+        : [];
 
       function saveInterests() {
         const interests = interestChecks.filter((input) => input.checked).map((input) => input.value);
@@ -233,9 +240,8 @@
         else window.parent.postMessage(message, '*');
       }
 
-      function syncTags() {
-        const selected = interestChecks.filter((input) => input.checked).map((input) => input.value);
-        const tags = selected.length ? selected : ['Nenhum interesse selecionado'];
+      function syncTags(interests = savedInterests) {
+        const tags = interests.length ? interests : ['Nenhum interesse selecionado'];
 
         tagList.innerHTML = tags
           .map((tag) => `<span>${tag}</span>`)
@@ -255,13 +261,22 @@
       }
 
       function openModal() {
+        interestChecks.forEach((input) => {
+          input.checked = savedInterests.includes(input.value);
+        });
+        updateCheckboxAvailability();
         modal.classList.remove('hidden');
         addButton.setAttribute('aria-expanded', 'true');
       }
 
       function closeModal() {
+        interestChecks.forEach((input) => {
+          input.checked = savedInterests.includes(input.value);
+        });
+        updateCheckboxAvailability();
         modal.classList.add('hidden');
         addButton.setAttribute('aria-expanded', 'false');
+        syncTags();
       }
 
       addButton.addEventListener('click', () => {
@@ -274,6 +289,7 @@
       });
 
       closeButton.addEventListener('click', closeModal);
+      confirmButton.addEventListener('click', saveInterests);
 
       modal.addEventListener('click', (event) => {
         if (event.target === modal) {
@@ -290,12 +306,9 @@
           }
 
           updateCheckboxAvailability();
-          syncTags();
-          saveInterests();
         });
       });
 
-      const savedInterests = (window.__AVISA_PROFILE__ && window.__AVISA_PROFILE__.interesses) || [];
       interestChecks.forEach((input) => {
         input.checked = savedInterests.includes(input.value);
       });

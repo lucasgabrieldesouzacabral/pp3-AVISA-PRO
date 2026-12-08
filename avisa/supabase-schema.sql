@@ -119,6 +119,7 @@ DROP POLICY IF EXISTS "notificacoes_public_update" ON notificacoes;
 DROP POLICY IF EXISTS "interesses_public_select" ON usuario_interesses;
 DROP POLICY IF EXISTS "interesses_public_insert" ON usuario_interesses;
 DROP POLICY IF EXISTS "interesses_public_update" ON usuario_interesses;
+DROP POLICY IF EXISTS "interesses_public_delete" ON usuario_interesses;
 
 CREATE POLICY "usuarios_public_register"
 ON usuarios
@@ -249,3 +250,8 @@ ON usuario_interesses
 FOR UPDATE
 USING (true)
 WITH CHECK (true);
+
+CREATE POLICY "interesses_public_delete"
+ON usuario_interesses
+FOR DELETE
+USING (true);

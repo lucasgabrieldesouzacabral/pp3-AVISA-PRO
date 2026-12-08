@@ -774,7 +774,7 @@ export default function HtmlRoute({ route, user, interests, users, events, notif
   const routeEvents = ['inicio', 'calendario', 'perfil'].includes(route) ? events : null;
   const routeNotifications = route === 'notificacoes' ? notifications : null;
   const routeSelectedEvent = route === 'visualizar-evento' ? selectedEvent : null;
-  const routeInterests = route === 'inicio' ? interests : null;
+  const routeInterests = ['inicio', 'perfil'].includes(route) ? interests : null;
 
   useEffect(() => {
     let active = true;

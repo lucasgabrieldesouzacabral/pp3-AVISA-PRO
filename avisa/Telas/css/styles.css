@@ -2416,7 +2416,7 @@ button {
   display: grid;
   place-items: center;
   padding: 24px;
-  z-index: 20;
+  z-index: 60;
 }
 
 .interest-modal.hidden {
@@ -2424,12 +2424,17 @@ button {
 }
 
 .interest-modal-card {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 560px);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 26px;
   box-shadow: var(--shadow);
   padding: 22px;
+  overflow: hidden;
 }
 
 .modal-header {
@@ -2461,12 +2466,57 @@ button {
   margin: 0 0 16px;
   color: var(--muted);
   font-size: 0.9rem;
+  flex: 0 0 auto;
+}
+
+.interest-modal-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.interest-modal-actions .btn {
+  width: auto;
+  min-width: 160px;
+  max-width: 100%;
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .interest-modal {
+    padding: 12px;
+  }
+
+  .interest-modal-card {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  .interest-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .interest-modal-actions .btn {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 .interest-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .interest-option {
@@ -2552,7 +2602,7 @@ button {
 .event-interest-modal-card {
   width: min(100%, 720px);
   max-height: calc(100dvh - 48px);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .event-interest-modal-actions {
