@@ -173,6 +173,35 @@ function renderNotificationRecipients(users, currentUser) {
   </label>`).join('');
 }
 
+function renderProfileStats(events, user, profileActivity) {
+  const loaded = profileActivity?.data;
+  const currentUserId = Number(user?.id_usuario);
+  const eventsById = new Map(events.map((event) => [Number(event.id_evento), event]));
+  const createdEvents = events.filter((event) => (
+    Number(event.id_organizador_principal) === currentUserId
+  )).length;
+  const activeSubscriptions = (loaded?.inscricoes || []).filter((subscription) => {
+    const event = eventsById.get(Number(subscription.id_evento));
+    return event && event.status !== 'Cancelado';
+  }).length;
+  const activeWaitlistEntries = (loaded?.lista_espera || []).filter((entry) => {
+    const event = eventsById.get(Number(entry.id_evento));
+    return event && event.status !== 'Cancelado';
+  }).length;
+  const unavailable = loaded ? '' : profileActivity?.error
+    ? `<span class="profile-stats-feedback">${escapeHtml(profileActivity.error)}</span>`
+    : '';
+  const counts = [
+    createdEvents,
+    loaded ? activeSubscriptions : '—',
+    loaded ? activeWaitlistEntries : '—',
+  ];
+
+  return `<div class="stat-item"><strong>${counts[0]}</strong><span>Eventos criados</span></div>
+    <div class="stat-item"><strong>${counts[1]}</strong><span>Inscrições ativas</span></div>
+    <div class="stat-item"><strong>${counts[2]}</strong><span>Lista de espera</span></div>${unavailable}`;
+}
+
 function renderRecentHistory(events, user) {
   const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const isModerator = ['Docente', 'Servidor'].includes(user?.tipo_usuario);
@@ -453,7 +482,7 @@ function renderEventModeration(event, user) {
   </section>`;
 }
 
-function addBridge(html, css, route, user, users, events, notifications, selectedEvent, interests) {
+function addBridge(html, css, route, user, users, events, notifications, selectedEvent, interests, profileActivity) {
   const profileData = JSON.stringify({
     id_usuario: user?.id_usuario || null,
     interesses: interests || user?.interesses || [],
@@ -753,8 +782,11 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
       `<section class="event-list">${renderEvents(events, interests || user?.interesses || [])}</section>`
     )
     : pageWithCalendar;
+  const profileContent = route === 'perfil' ? renderProfileStats(events, user, profileActivity) : null;
   const pageWithHistory = route === 'perfil'
-    ? pageWithEvents.replace('<div class="timeline">', `<div class="timeline">${renderRecentHistory(events, user)}`)
+    ? pageWithEvents
+      .replace('{{PROFILE_STATS}}', profileContent)
+      .replace('<div class="timeline">', `<div class="timeline">${renderRecentHistory(events, user)}`)
     : pageWithEvents;
   const pageWithNotifications = route === 'notificacoes'
     ? pageWithHistory
@@ -767,11 +799,12 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
   );
 }
 
-export default function HtmlRoute({ route, user, interests, users, events, notifications, selectedEvent, onMessage }) {
+export default function HtmlRoute({ route, user, interests, users, events, profileActivity, notifications, selectedEvent, onMessage }) {
   const [html, setHtml] = useState('');
   const [loadError, setLoadError] = useState('');
   const routeUsers = route === 'criar-evento' ? users : null;
   const routeEvents = ['inicio', 'calendario', 'perfil'].includes(route) ? events : null;
+  const routeProfileActivity = route === 'perfil' ? profileActivity : null;
   const routeNotifications = route === 'notificacoes' ? notifications : null;
   const routeSelectedEvent = route === 'visualizar-evento' ? selectedEvent : null;
   const routeInterests = ['inicio', 'perfil'].includes(route) ? interests : null;
@@ -802,7 +835,8 @@ export default function HtmlRoute({ route, user, interests, users, events, notif
             routeEvents || [],
             routeNotifications || [],
             routeSelectedEvent,
-            interests
+            interests,
+            routeProfileActivity
           ));
         }
       } catch (error) {
@@ -814,7 +848,7 @@ export default function HtmlRoute({ route, user, interests, users, events, notif
     return () => {
       active = false;
     };
-  }, [route, user, routeUsers, routeEvents, routeNotifications, routeSelectedEvent, routeInterests]);
+  }, [route, user, routeUsers, routeEvents, routeNotifications, routeSelectedEvent, routeInterests, routeProfileActivity]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;

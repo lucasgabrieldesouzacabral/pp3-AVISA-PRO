@@ -524,6 +524,34 @@ export function getEvents() {
   ).map((event) => ({ ...event, interesses: getStoredEventInterests(event.interesses) }));
 }
 
+export function getUserEventActivity(id_usuario) {
+  const userId = Number(id_usuario);
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário inválido.');
+
+  if (Platform.OS === 'web') {
+    return {
+      inscricoes: getWebSubscriptions()
+        .filter((entry) => Number(entry.id_usuario) === userId)
+        .map(({ id_evento, tipo_inscricao }) => ({ id_evento, tipo_inscricao })),
+      lista_espera: getWebWaitlist()
+        .filter((entry) => Number(entry.id_usuario) === userId)
+        .map(({ id_evento, tipo_inscricao }) => ({ id_evento, tipo_inscricao })),
+    };
+  }
+
+  const database = getDatabase();
+  return {
+    inscricoes: database.getAllSync(
+      'SELECT id_evento, tipo_inscricao FROM inscricoes_evento WHERE id_usuario = ?',
+      [userId]
+    ),
+    lista_espera: database.getAllSync(
+      'SELECT id_evento, tipo_inscricao FROM lista_espera_evento WHERE id_usuario = ?',
+      [userId]
+    ),
+  };
+}
+
 export function getEventSubscribers(id_evento) {
   const eventId = Number(id_evento);
 

@@ -2268,6 +2268,12 @@ button {
   font-size: 0.82rem;
 }
 
+.profile-stats-feedback {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
 .profile-side {
   display: flex;
   flex-direction: column;
@@ -2786,6 +2792,18 @@ button {
 
   .profile-logout .btn {
     width: 100%;
+  }
+
+  .profile-stats {
+    gap: 8px;
+  }
+
+  .stat-item {
+    padding: 14px 8px;
+  }
+
+  .stat-item span {
+    font-size: 0.72rem;
   }
 
   .event-preview .info-list {

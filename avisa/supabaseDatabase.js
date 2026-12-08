@@ -612,6 +612,31 @@ export async function getEvents() {
   }));
 }
 
+export async function getUserEventActivity(id_usuario) {
+  const userId = Number(id_usuario);
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error('Usuário inválido.');
+
+  const client = getSupabaseClient();
+  const [subscriptionsResult, waitlistResult] = await Promise.all([
+    client
+      .from('inscricoes_evento')
+      .select('id_evento, tipo_inscricao')
+      .eq('id_usuario', userId),
+    client
+      .from('lista_espera_evento')
+      .select('id_evento, tipo_inscricao')
+      .eq('id_usuario', userId),
+  ]);
+
+  if (subscriptionsResult.error) throw subscriptionsResult.error;
+  if (waitlistResult.error) throw waitlistResult.error;
+
+  return {
+    inscricoes: subscriptionsResult.data || [],
+    lista_espera: waitlistResult.data || [],
+  };
+}
+
 export async function getEventSubscribers(id_evento) {
   const client = getSupabaseClient();
   const { data, error } = await client

@@ -71,6 +71,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [academicInterests, setAcademicInterests] = useState([]);
   const [events, setEvents] = useState([]);
+  const [profileActivity, setProfileActivity] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [users, setUsers] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -166,6 +167,29 @@ export default function App() {
       appStateSubscription.remove();
     };
   }, [user?.id_usuario]);
+
+  useEffect(() => {
+    const userId = Number(user?.id_usuario);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      setProfileActivity(null);
+      return undefined;
+    }
+
+    let active = true;
+    setProfileActivity({ loading: true });
+    discenteAuthRoutes.getUserEventActivity(userId)
+      .then((activity) => {
+        if (active) setProfileActivity({ data: activity });
+      })
+      .catch((error) => {
+        console.error('Não foi possível carregar a atividade do perfil.', error);
+        if (active) setProfileActivity({ error: error?.message || 'Não foi possível carregar sua atividade.' });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id_usuario, events]);
 
   const handleMessage = async (message) => {
     try {
@@ -495,7 +519,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <HtmlRoute route={route} user={user} interests={academicInterests} users={users} events={events} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
+      <HtmlRoute route={route} user={user} interests={academicInterests} users={users} events={events} profileActivity={profileActivity} notifications={notifications} selectedEvent={selectedEvent} onMessage={handleMessage} />
       <Modal
         visible={!!alertDialog}
         transparent
