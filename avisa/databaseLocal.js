@@ -71,6 +71,7 @@ export function initDatabase() {
       id_evento INTEGER PRIMARY KEY AUTOINCREMENT,
       titulo TEXT NOT NULL,
       descricao TEXT NOT NULL,
+      interesses TEXT NOT NULL DEFAULT '[]',
       data_evento TEXT NOT NULL,
       horario TEXT NOT NULL,
       local TEXT NOT NULL,
@@ -178,6 +179,15 @@ export function initDatabase() {
   if (!eventColumns.some((column) => column.name === 'data_rejeicao')) {
     getDatabase().execSync('ALTER TABLE eventos ADD COLUMN data_rejeicao TEXT');
   }
+  if (!eventColumns.some((column) => column.name === 'interesses')) {
+    getDatabase().execSync("ALTER TABLE eventos ADD COLUMN interesses TEXT NOT NULL DEFAULT '[]'");
+  }
+}
+
+function getStoredEventInterests(value) {
+  const interests = Array.isArray(value) ? value : JSON.parse(value || '[]');
+  if (!Array.isArray(interests)) throw new Error('Os interesses associados ao evento estão inválidos.');
+  return interests;
 }
 
 function normalizeEventPayload(payload) {
@@ -194,9 +204,16 @@ function normalizeEventPayload(payload) {
     suporte_detalhes: String(payload.supportDetails || '').trim(),
     vagas_disponiveis: spots,
     colaboradores_disponiveis: support === 'yes' ? collaboratorSpots : 0,
+    interesses: [...new Set((Array.isArray(payload.eventInterests) ? payload.eventInterests : [])
+      .map((interest) => String(interest ?? '').trim())
+      .filter(Boolean))],
     id_organizador_principal: Number(payload.organizerId),
     notifyUserIds: [...new Set((Array.isArray(payload.notifyUserIds) ? payload.notifyUserIds : []).map(Number))],
   };
+
+  if (normalized.interesses.length > 8) {
+    throw new Error('Selecione no máximo 8 interesses para o evento.');
+  }
 
   if (!normalized.titulo || !normalized.descricao || !normalized.local) {
     throw new Error('Preencha o título, a descrição e o local do evento.');
@@ -383,6 +400,7 @@ export function createEvent(payload) {
     const { notifyUserIds, ...eventRecord } = event;
     const savedEvent = {
       ...eventRecord,
+      interesses: getStoredEventInterests(eventRecord.interesses),
       id_evento: events.reduce((maxId, item) => Math.max(maxId, item.id_evento), 0) + 1,
       status: autoConfirmed ? 'Confirmado' : 'Pendente',
       id_confirmador: autoConfirmed ? organizer.id_usuario : null,
@@ -427,13 +445,14 @@ export function createEvent(payload) {
 
   const result = database.runSync(
     `INSERT INTO eventos (
-       titulo, descricao, data_evento, horario, local, vagas_disponiveis, colaboradores_disponiveis,
+       titulo, descricao, interesses, data_evento, horario, local, vagas_disponiveis, colaboradores_disponiveis,
        suporte_terceiros, suporte_detalhes, status, id_confirmador, data_confirmacao,
        data_criacao, id_organizador_principal
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       event.titulo,
       event.descricao,
+      JSON.stringify(event.interesses),
       event.data_evento,
       event.horario,
       event.local,
@@ -470,7 +489,7 @@ export function createEvent(payload) {
   if (!autoConfirmed) {
     notifyAuthorities(`Novo evento de ${organizer.nome_completo}: "${savedEvent.titulo}" aguarda confirmação.`);
   }
-  return savedEvent;
+  return { ...savedEvent, interesses: event.interesses };
 }
 
 export function getEvents() {
@@ -479,6 +498,7 @@ export function getEvents() {
     return getWebEvents()
       .map((event) => ({
         ...event,
+        interesses: getStoredEventInterests(event.interesses),
         nome_organizador: users.find((user) => user.id_usuario === event.id_organizador_principal)?.nome_completo || '',
         tipo_organizador: users.find((user) => user.id_usuario === event.id_organizador_principal)?.tipo_usuario || '',
         nome_confirmador: users.find((user) => user.id_usuario === event.id_confirmador)?.nome_completo || '',
@@ -498,10 +518,10 @@ export function getEvents() {
      LEFT JOIN inscricoes_evento ie ON ie.id_evento = e.id_evento
     GROUP BY e.id_evento, e.titulo, e.descricao, e.data_evento, e.horario, e.local, e.vagas_disponiveis, e.colaboradores_disponiveis,
              e.suporte_terceiros, e.suporte_detalhes, e.status, e.justificativa_status, e.id_confirmador,
-             e.data_confirmacao, e.id_rejeitador, e.data_rejeicao, e.data_criacao, e.id_organizador_principal,
+             e.data_confirmacao, e.id_rejeitador, e.data_rejeicao, e.data_criacao, e.id_organizador_principal, e.interesses,
              u.nome_completo, u.tipo_usuario, c.nome_completo, r.nome_completo
     ORDER BY e.data_evento, e.horario`
-  );
+  ).map((event) => ({ ...event, interesses: getStoredEventInterests(event.interesses) }));
 }
 
 export function getEventSubscribers(id_evento) {
@@ -642,6 +662,7 @@ export function getEventById(id_evento) {
     const rejecter = users.find((user) => Number(user.id_usuario) === Number(event.id_rejeitador));
     return {
       ...event,
+      interesses: getStoredEventInterests(event.interesses),
       nome_organizador: organizer?.nome_completo || '',
       tipo_organizador: organizer?.tipo_usuario || '',
       nome_confirmador: confirmer?.nome_completo || '',
@@ -667,6 +688,7 @@ export function getEventById(id_evento) {
 
   return {
     ...event,
+    interesses: getStoredEventInterests(event.interesses),
     total_inscritos: Number(
       getDatabase().getFirstSync('SELECT COUNT(*) AS total_inscritos FROM inscricoes_evento WHERE id_evento = ?', [eventId])?.total_inscritos || 0
     ),

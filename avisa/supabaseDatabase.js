@@ -45,9 +45,16 @@ function normalizeEventPayload(payload = {}) {
     suporte_detalhes: normalizeText(payload.supportDetails),
     vagas_disponiveis: spots,
     colaboradores_disponiveis: support === 'yes' ? collaboratorSpots : 0,
+    interesses: [...new Set((Array.isArray(payload.eventInterests) ? payload.eventInterests : [])
+      .map(normalizeText)
+      .filter(Boolean))],
     id_organizador_principal: Number(payload.organizerId),
     notifyUserIds: [...new Set((Array.isArray(payload.notifyUserIds) ? payload.notifyUserIds : []).map(Number))],
   };
+
+  if (normalized.interesses.length > 8) {
+    throw new Error('Selecione no máximo 8 interesses para o evento.');
+  }
 
   if (!normalized.titulo || !normalized.descricao || !normalized.local) {
     throw new Error('Preencha o título, a descrição e o local do evento.');
@@ -543,6 +550,7 @@ export async function createEvent(payload = {}) {
       colaboradores_disponiveis: event.colaboradores_disponiveis,
       suporte_terceiros: event.suporte_terceiros,
       suporte_detalhes: event.suporte_detalhes || null,
+      interesses: event.interesses,
       status: autoConfirmed ? 'Confirmado' : 'Pendente',
       id_confirmador: autoConfirmed ? organizer.id_usuario : null,
       data_confirmacao: autoConfirmed ? createdAt : null,

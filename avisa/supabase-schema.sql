@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS eventos (
   id_evento BIGSERIAL PRIMARY KEY,
   titulo TEXT NOT NULL,
   descricao TEXT NOT NULL,
+  interesses TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
   data_evento DATE NOT NULL,
   horario TIME NOT NULL,
   local TEXT NOT NULL,
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS eventos (
 );
 
 ALTER TABLE eventos ADD COLUMN IF NOT EXISTS colaboradores_disponiveis INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE eventos ADD COLUMN IF NOT EXISTS interesses TEXT[] NOT NULL DEFAULT '{}'::TEXT[];
 
 CREATE TABLE IF NOT EXISTS inscricoes_evento (
   id_usuario BIGINT NOT NULL REFERENCES usuarios (id_usuario),

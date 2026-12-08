@@ -139,6 +139,35 @@
             ></textarea>
           </div>
 
+          <fieldset class="field event-field event-interest-field">
+            <legend>Interesses relacionados ao evento (opcional)</legend>
+            <p class="notification-help">Escolha até 8 áreas para destacar o evento para pessoas com interesses compatíveis.</p>
+            <div class="interest-options event-interest-options">
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Desenvolvimento Web" /><span>Desenvolvimento Web</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Inovação" /><span>Inovação</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Banco de Dados" /><span>Banco de Dados</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Redes de Computadores" /><span>Redes de Computadores</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Naturais" /><span>Ciências Naturais</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Política" /><span>Política</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Filosofia" /><span>Filosofia</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="História" /><span>História</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Sociologia" /><span>Sociologia</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Física" /><span>Física</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Ciências Humanas" /><span>Ciências Humanas</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Arte" /><span>Arte</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Química" /><span>Química</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Geografia" /><span>Geografia</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Línguas Estrangeiras" /><span>Línguas Estrangeiras</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Língua Portuguesa" /><span>Língua Portuguesa</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Empreendedorismo" /><span>Empreendedorismo</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Matemática" /><span>Matemática</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Literatura" /><span>Literatura</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Música" /><span>Música</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Jogos" /><span>Jogos</span></label>
+              <label class="interest-option"><input type="checkbox" name="eventInterests" value="Cinema" /><span>Cinema</span></label>
+            </div>
+          </fieldset>
+
           <div class="event-form-grid">
             <div class="field event-field">
               <label>Data</label>
@@ -239,6 +268,15 @@
       const dateMonthSelect = document.getElementById('event-date-month');
       const dateYearSelect = document.getElementById('event-date-year');
       const dateHiddenInput = document.getElementById('event-date');
+      const eventInterestChecks = Array.from(document.querySelectorAll('input[name="eventInterests"]'));
+      const maxEventInterests = 8;
+
+      function updateEventInterestAvailability() {
+        const selectedCount = eventInterestChecks.filter((input) => input.checked).length;
+        eventInterestChecks.forEach((input) => {
+          input.disabled = !input.checked && selectedCount >= maxEventInterests;
+        });
+      }
 
       function generateDateOptions() {
         const currentYear = new Date().getFullYear();
@@ -347,10 +385,14 @@
       supportFields.forEach((field) => {
         field.addEventListener('change', toggleSupportDetails);
       });
+      eventInterestChecks.forEach((input) => {
+        input.addEventListener('change', updateEventInterestAvailability);
+      });
 
       generateDateOptions();
       updateDayOptions();
       toggleSupportDetails();
+      updateEventInterestAvailability();
     </script>
   </body>
 </html>

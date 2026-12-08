@@ -49,7 +49,7 @@ function normalizeInterestSearch(value) {
 
 function getEventInterestMatches(event, interests) {
   const eventText = normalizeInterestSearch(
-    `${event.titulo || ''} ${event.descricao || ''} ${event.local || ''}`
+    `${event.titulo || ''} ${event.descricao || ''} ${event.local || ''} ${(event.interesses || []).join(' ')}`
   );
 
   return (interests || []).filter((interest) => {
@@ -661,7 +661,10 @@ function addBridge(html, css, route, user, users, events, notifications, selecte
         const formElement = event.target;
         const form = new FormData(formElement);
         const data = Object.fromEntries(form.entries());
-        if ('${route}' === 'criar-evento') data.notifyUserIds = form.getAll('notifyUserIds');
+        if ('${route}' === 'criar-evento') {
+          data.notifyUserIds = form.getAll('notifyUserIds');
+          data.eventInterests = form.getAll('eventInterests');
+        }
         const selectedOption = formElement.querySelector('[name="tipo_inscricao"] option:checked');
         const formType = formElement.getAttribute('data-form-type') === 'subscribeEvent'
           && selectedOption?.dataset.waitlist === 'true'
